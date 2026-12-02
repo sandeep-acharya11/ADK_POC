@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Secrets and local config
+.env
+.env.local
+*.tfvars
+!*.tfvars.example
+
+# Terraform
+# Note: .terraform.lock.hcl is intentionally NOT ignored - commit it so every
+# machine and CI agent resolves the same provider versions.
+.terraform/
+*.tfstate
+*.tfstate.*
+crash.log
+tfplan
+tfplan.*
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,45 @@
+# Copy to terraform.tfvars and fill in. terraform.tfvars is gitignored.
+#   cp terraform.tfvars.example terraform.tfvars
+
+# --- Azure context ------------------------------------------------------
+# Supply your tenant ID here. Leave subscription_id empty to use whichever
+# subscription `az account show` reports.
+tenant_id       = "00000000-0000-0000-0000-000000000000"
+subscription_id = ""
+
+location = "westeurope"
+
+# --- Naming -------------------------------------------------------------
+project_name = "adkchat"
+environment  = "dev"
+
+# --- Docker Hub ---------------------------------------------------------
+# The image is built and pushed to Docker Hub before Terraform runs, so the
+# full reference becomes:  docker.io/<dockerhub_username>/<image_name>:<image_tag>
+dockerhub_username = "your-dockerhub-username"
+image_name         = "adk-chat"
+image_tag          = "latest"
+
+# Leave dockerhub_token EMPTY if the repository is public - Azure pulls
+# anonymously and no credential is stored. For a PRIVATE repository, prefer
+# the environment variable TF_VAR_dockerhub_token over writing it here.
+# dockerhub_token = ""
+
+# --- Secrets ------------------------------------------------------------
+# Prefer the environment variable TF_VAR_openai_api_key over writing the key
+# into this file.
+openai_api_key = "sk-replace-me"
+
+# --- Application --------------------------------------------------------
+openai_model = "openai/gpt-4o-mini"
+log_level    = "INFO"
+
+# agent_instruction = "You are a helpful assistant for the ACME support desk."
+
+# --- Scale / size -------------------------------------------------------
+# min_replicas = 0 enables scale-to-zero (cheapest, but adds a cold start).
+# Keep min_replicas = 1 while using in-memory sessions.
+min_replicas = 1
+max_replicas = 3
+cpu          = 0.5
+memory       = "1Gi"
