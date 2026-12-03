@@ -745,7 +745,8 @@ a CI runner.
 | `502`, logs show `RateLimitError` | OpenAI rate limit or no quota on the key |
 | `ZoneInfoNotFoundError` | `tzdata` not installed — `pip install -r requirements.txt` |
 | `denied: requested access to the resource is denied` on push | Not logged in, or the repository belongs to another account. Run `docker login` and check `dockerhub_username` matches the image namespace |
-| `unauthorized: incorrect username or password` on `docker login` | Use a Personal Access Token as the password, not your account password |
+| `unauthorized: incorrect username or password` on `docker login` | Use a Personal Access Token as the password, not your account password. If the PAT is definitely valid, see the PowerShell note below |
+| Same error from PowerShell even with a valid PAT | `$env:DOCKERHUB_TOKEN \| docker login --password-stdin` is broken on Windows PowerShell 5.1: the stdin writer prepends a UTF-8 BOM, so Docker sends `<EF BB BF>dckr_pat_…` as the password. `$OutputEncoding` does not fix it. Use `.\scripts\build_and_push.ps1`, which writes the raw bytes, or test with `cmd /c "type pat.txt \| docker login docker.io -u <user> --password-stdin"` |
 | Revision fails with `UNAUTHORIZED` / `manifest unknown` pulling the image | The repo is private but `dockerhub_token` is empty, or the tag does not exist. Confirm with `docker pull docker.io/<user>/adk-chat:<tag>` from a clean machine |
 | Pull fails with `toomanyrequests` | Docker Hub anonymous pull-rate limit. Set `dockerhub_token` so Azure pulls authenticated |
 | `terraform apply` prompts for `dockerhub_username` | Not set anywhere. Pass `-var`, set `TF_VAR_dockerhub_username`, or add it to `terraform.tfvars` |

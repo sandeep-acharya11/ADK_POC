@@ -11,7 +11,13 @@ ENV PIP_DISABLE_PIP_VERSION_CHECK=1 \
 
 WORKDIR /build
 
-RUN apt-get update \
+# Debian's default mirrors are plain HTTP. Networks that block outbound port 80
+# make apt-get update fail silently, after which installs report "Unable to
+# locate package". deb.debian.org serves the same content over HTTPS, and the
+# base image already ships ca-certificates.
+RUN sed -i 's|http://deb.debian.org|https://deb.debian.org|g' \
+        /etc/apt/sources.list.d/debian.sources \
+    && apt-get update \
     && apt-get install -y --no-install-recommends build-essential \
     && rm -rf /var/lib/apt/lists/*
 
@@ -33,7 +39,9 @@ ENV PYTHONUNBUFFERED=1 \
 
 # curl is only here for the HEALTHCHECK below; drop both if you would rather
 # rely solely on the Container App probes defined in Terraform.
-RUN apt-get update \
+RUN sed -i 's|http://deb.debian.org|https://deb.debian.org|g' \
+        /etc/apt/sources.list.d/debian.sources \
+    && apt-get update \
     && apt-get install -y --no-install-recommends curl \
     && rm -rf /var/lib/apt/lists/* \
     && useradd --create-home --uid 10001 appuser

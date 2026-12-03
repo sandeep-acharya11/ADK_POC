@@ -44,8 +44,33 @@ if (-not $SkipLogin) {
 
     if ($env:DOCKERHUB_TOKEN) {
         Write-Host "==> Signing in to Docker Hub as $DockerHubUser (token)" -ForegroundColor Cyan
-        $env:DOCKERHUB_TOKEN | docker login $RegistryServer --username $DockerHubUser --password-stdin
-        if ($LASTEXITCODE -ne 0) { throw 'docker login failed. Check DOCKERHUB_TOKEN and the username.' }
+        # Do NOT use `$env:DOCKERHUB_TOKEN | docker login ... --password-stdin`.
+        # On Windows PowerShell 5.1 the stdin writer carries a UTF-8 preamble, so
+        # Docker receives "<EF BB BF>dckr_pat_..." as the password and the registry
+        # answers "unauthorized: incorrect username or password" for a valid token.
+        # Neither $OutputEncoding nor [Console]::OutputEncoding suppresses it.
+        # Writing raw bytes to BaseStream and closing BaseStream (not the
+        # StreamWriter, whose Close() flushes the preamble) sends the token exactly.
+        $psi = New-Object System.Diagnostics.ProcessStartInfo
+        $psi.FileName = 'docker'
+        $psi.Arguments = "login `"$RegistryServer`" --username `"$DockerHubUser`" --password-stdin"
+        $psi.UseShellExecute = $false
+        $psi.RedirectStandardInput = $true
+
+        $prevInputEncoding = [Console]::InputEncoding
+        try {
+            [Console]::InputEncoding = New-Object System.Text.UTF8Encoding $false
+            $proc = [System.Diagnostics.Process]::Start($psi)
+            $bytes = [System.Text.Encoding]::ASCII.GetBytes($env:DOCKERHUB_TOKEN.Trim())
+            $proc.StandardInput.BaseStream.Write($bytes, 0, $bytes.Length)
+            $proc.StandardInput.BaseStream.Flush()
+            $proc.StandardInput.BaseStream.Close()
+            $proc.WaitForExit()
+        }
+        finally {
+            [Console]::InputEncoding = $prevInputEncoding
+        }
+        if ($proc.ExitCode -ne 0) { throw 'docker login failed. Check DOCKERHUB_TOKEN and the username.' }
     }
     elseif (-not $alreadyAuthenticated) {
         Write-Host "==> Signing in to Docker Hub as $DockerHubUser" -ForegroundColor Cyan
