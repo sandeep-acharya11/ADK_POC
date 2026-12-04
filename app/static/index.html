@@ -3,37 +3,43 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>ADK Supervisor</title>
+<title>O.R.B.I.T Agent</title>
 <style>
   :root {
-    color-scheme: light dark;
+    color-scheme: light;
     --bg: #f6f7f9;
     --panel: #ffffff;
     --border: #e2e5ea;
     --text: #15181d;
     --muted: #6b7280;
-    --accent: #2f6fed;
+    --accent: #315fe8;
     --accent-text: #ffffff;
     --bubble-bot: #eef1f6;
     --danger: #b42318;
     --ok: #15803d;
     --warn: #b45309;
     --chip: #eef1f6;
+    --surface-raised: #ffffff;
+    --soft-accent: #edf2ff;
+    --shadow: 0 18px 55px rgba(24, 35, 58, .12);
   }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #0f1115;
-      --panel: #171a21;
-      --border: #272b34;
-      --text: #e8eaee;
-      --muted: #9aa2b1;
-      --accent: #4b82f0;
-      --bubble-bot: #212632;
-      --danger: #ff8077;
-      --ok: #4ade80;
-      --warn: #fbbf24;
-      --chip: #212632;
-    }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #10141c;
+    --panel: #171d28;
+    --border: #2a3342;
+    --text: #e8edf5;
+    --muted: #9ba8ba;
+    --accent: #7195ff;
+    --accent-text: #10182b;
+    --bubble-bot: #232c3a;
+    --danger: #ff8a84;
+    --ok: #63d995;
+    --warn: #f4c76b;
+    --chip: #2a3545;
+    --surface-raised: #1d2532;
+    --soft-accent: #222f4d;
+    --shadow: 0 18px 55px rgba(0, 0, 0, .35);
   }
   * { box-sizing: border-box; }
   body {
@@ -42,17 +48,21 @@
     background: var(--bg);
     color: var(--text);
     height: 100dvh;
+    overflow: hidden;
     display: flex;
     justify-content: center;
   }
   .app {
-    width: min(1180px, 100%);
+    width: min(1320px, 100%);
+    height: 100dvh;
+    min-height: 0;
     display: grid;
-    grid-template-columns: 1fr 320px;
+    grid-template-columns: minmax(0, 1fr) 340px;
     background: var(--panel);
     border-left: 1px solid var(--border);
     border-right: 1px solid var(--border);
     overflow: hidden;
+    box-shadow: var(--shadow);
   }
   @media (max-width: 880px) {
     .app { grid-template-columns: 1fr; }
@@ -60,57 +70,99 @@
   }
 
   /* ---- main column ---- */
-  main { display: flex; flex-direction: column; min-width: 0; }
+  main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
   header {
-    padding: 14px 16px;
+    min-height: 72px;
+    padding: 14px 20px;
     border-bottom: 1px solid var(--border);
     display: flex;
     align-items: center;
     gap: 12px;
+    background: var(--panel);
   }
   header h1 { font-size: 16px; margin: 0; font-weight: 650; }
   header .sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
   header .spacer { flex: 1; }
+  .brand { display: flex; align-items: center; gap: 11px; min-width: 0; }
+  .brand-mark {
+    width: 38px;
+    height: 38px;
+    flex: none;
+    display: grid;
+    place-items: center;
+    border-radius: 12px;
+    background: var(--soft-accent);
+    color: var(--accent);
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: -.04em;
+  }
+  .header-actions { display: flex; align-items: center; gap: 8px; }
+  #theme-toggle { display: inline-flex; align-items: center; gap: 7px; }
+  .theme-icon { display: none; width: 17px; height: 17px; flex: none; }
+  :root:not([data-theme="dark"]) #theme-toggle .bulb-on,
+  :root[data-theme="dark"] #theme-toggle .bulb-off { display: block; }
+  .bulb-on { color: #d99a18; }
+  .bulb-off { color: var(--muted); }
 
   button {
     font: inherit;
     border: 1px solid var(--border);
-    background: transparent;
+    background: var(--panel);
     color: var(--text);
-    border-radius: 8px;
-    padding: 6px 11px;
+    border-radius: 9px;
+    padding: 8px 12px;
     cursor: pointer;
+    transition: border-color .16s ease, background .16s ease, color .16s ease, transform .16s ease;
   }
   button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+  button:active:not(:disabled) { transform: translateY(1px); }
+  button:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
   button:disabled { opacity: .5; cursor: default; }
   button.primary {
     background: var(--accent);
     border-color: var(--accent);
     color: var(--accent-text);
+    font-weight: 600;
+    padding: 10px 17px;
   }
   button.primary:hover:not(:disabled) { color: var(--accent-text); filter: brightness(1.08); }
 
-  #log { flex: 1; overflow-y: auto; padding: 18px 16px; display: flex; flex-direction: column; gap: 14px; }
-  .msg { max-width: 86%; padding: 10px 13px; border-radius: 13px; line-height: 1.5; white-space: pre-wrap; word-wrap: break-word; }
-  .msg.user { align-self: flex-end; background: var(--accent); color: var(--accent-text); border-bottom-right-radius: 4px; }
-  .msg.bot { align-self: flex-start; background: var(--bubble-bot); border-bottom-left-radius: 4px; }
+  #log {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    padding: 24px clamp(16px, 4vw, 42px);
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .msg { max-width: min(86%, 760px); padding: 12px 15px; border-radius: 15px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .msg.user { align-self: flex-end; background: var(--accent); color: var(--accent-text); border-bottom-right-radius: 5px; box-shadow: 0 4px 12px rgba(49, 95, 232, .16); }
+  .msg.bot { align-self: flex-start; background: var(--bubble-bot); border-bottom-left-radius: 5px; }
   .msg.err { align-self: flex-start; background: transparent; border: 1px solid var(--danger); color: var(--danger); }
   .turn { display: flex; flex-direction: column; gap: 8px; }
 
-  .empty { margin: auto; text-align: center; color: var(--muted); max-width: 420px; }
-  .empty h2 { font-size: 15px; margin: 0 0 8px; color: var(--text); }
+  .empty { margin: auto; text-align: center; color: var(--muted); max-width: 480px; padding: 28px 20px; }
+  .empty h2 { font-size: 18px; margin: 0 0 9px; color: var(--text); letter-spacing: -.02em; }
   .empty p { margin: 0 0 14px; font-size: 13px; line-height: 1.6; }
   .samples { display: flex; flex-direction: column; gap: 6px; }
-  .samples button { text-align: left; font-size: 13px; color: var(--muted); }
+  .samples button { text-align: left; font-size: 13px; color: var(--muted); background: var(--surface-raised); }
 
   /* ---- plan + trace ---- */
   details.work {
     align-self: flex-start;
-    max-width: 86%;
+    max-width: min(86%, 760px);
     font-size: 12.5px;
     border: 1px solid var(--border);
-    border-radius: 10px;
-    background: transparent;
+    border-radius: 11px;
+    background: var(--surface-raised);
+    overflow-wrap: anywhere;
   }
   details.work > summary {
     cursor: pointer;
@@ -152,19 +204,20 @@
   .status.pending { color: var(--warn); }
 
   /* ---- composer ---- */
-  form { border-top: 1px solid var(--border); padding: 11px; display: flex; gap: 9px; align-items: flex-end; }
+  form { flex: none; border-top: 1px solid var(--border); padding: 14px clamp(12px, 3vw, 28px); display: flex; gap: 10px; align-items: flex-end; background: var(--panel); }
   textarea {
     flex: 1;
+    min-width: 0;
     font: inherit;
     resize: none;
-    padding: 9px 11px;
-    border-radius: 10px;
+    padding: 11px 13px;
+    border-radius: 11px;
     border: 1px solid var(--border);
     background: var(--bg);
     color: var(--text);
     max-height: 160px;
   }
-  textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  textarea:focus { border-color: var(--accent); outline: 2px solid color-mix(in srgb, var(--accent) 25%, transparent); outline-offset: 0; }
 
   /* ---- sidebar ---- */
   aside {
@@ -172,16 +225,19 @@
     display: flex;
     flex-direction: column;
     min-width: 0;
+    min-height: 0;
     background: var(--bg);
   }
-  aside header { background: var(--panel); }
-  .roster { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+  aside header { background: var(--panel); padding: 14px 16px; }
+  .roster { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
   .agent {
     border: 1px solid var(--border);
-    border-radius: 9px;
-    padding: 9px 10px;
+    border-radius: 11px;
+    padding: 11px 12px;
     background: var(--panel);
+    transition: border-color .16s ease, transform .16s ease;
   }
+  .agent:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); transform: translateY(-1px); }
   .agent .name {
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     font-size: 12.5px;
@@ -232,18 +288,48 @@
   .onboard .note { font-size: 11px; color: var(--muted); line-height: 1.45; }
   .onboard .note.bad { color: var(--danger); }
   .onboard .note.good { color: var(--ok); }
+  ::-webkit-scrollbar { width: 10px; }
+  ::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--muted) 32%, transparent); border: 3px solid transparent; border-radius: 99px; background-clip: padding-box; }
+  ::-webkit-scrollbar-thumb:hover { background-color: color-mix(in srgb, var(--muted) 52%, transparent); }
+  @media (max-width: 520px) {
+    header { min-height: 64px; padding: 11px 12px; gap: 8px; }
+    .brand-mark { width: 34px; height: 34px; }
+    header h1 { font-size: 14px; }
+    header .sub { font-size: 11px; }
+    .header-actions { gap: 6px; }
+    .header-actions button { padding: 7px 9px; font-size: 12px; }
+    #log { padding: 18px 12px; }
+    .msg, details.work { max-width: 94%; }
+    form { padding: 10px; gap: 7px; }
+  }
 </style>
 </head>
 <body>
 <div class="app">
   <main>
     <header>
-      <div>
-        <h1>ADK Supervisor</h1>
-        <div class="sub" id="status">Plans a goal, then delegates over A2A</div>
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">ORB</div>
+        <div>
+          <h1>O.R.B.I.T Agent</h1>
+          <div class="sub" id="status">Plans a goal, then delegates over A2A</div>
+        </div>
       </div>
       <div class="spacer"></div>
-      <button id="reset" type="button">New conversation</button>
+      <div class="header-actions">
+        <button id="theme-toggle" type="button" aria-label="Switch to dark mode" aria-pressed="false">
+          <svg class="theme-icon bulb-on" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 18h6m-5 4h4m-6-7.5a7 7 0 1 1 8 0c-.9.7-1.4 1.5-1.5 2.5h-5c-.1-1-.6-1.8-1.5-2.5Z" fill="currentColor" fill-opacity=".2"/>
+            <path d="M12 2v2m7.1 1.9-1.4 1.4M22 12h-2M4 12H2m3.3-6.1 1.4 1.4"/>
+          </svg>
+          <svg class="theme-icon bulb-off" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 18h6m-5 4h4m-6-7.5a7 7 0 1 1 8 0c-.9.7-1.4 1.5-1.5 2.5h-5c-.1-1-.6-1.8-1.5-2.5Z"/>
+            <path d="M10 15h4"/>
+          </svg>
+          <span class="theme-label">Dark mode</span>
+        </button>
+        <button id="reset" type="button">New conversation</button>
+      </div>
     </header>
 
     <div id="log">
@@ -308,9 +394,29 @@ const rosterEl = document.getElementById("roster");
 const rosterStatus = document.getElementById("roster-status");
 const onboardNote = document.getElementById("onboard-note");
 const agentUrlInput = document.getElementById("agent-url");
+const themeToggle = document.getElementById("theme-toggle");
 
 let sessionId = null;
 let busy = false;
+
+const savedTheme = localStorage.getItem("adk-theme");
+const initialTheme = savedTheme || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+document.documentElement.dataset.theme = initialTheme;
+
+function updateThemeToggle() {
+  const isDark = document.documentElement.dataset.theme === "dark";
+  themeToggle.querySelector(".theme-label").textContent = isDark ? "Light mode" : "Dark mode";
+  themeToggle.setAttribute("aria-label", isDark ? "Switch to light mode" : "Switch to dark mode");
+  themeToggle.setAttribute("aria-pressed", String(isDark));
+}
+
+themeToggle.addEventListener("click", () => {
+  const nextTheme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  document.documentElement.dataset.theme = nextTheme;
+  localStorage.setItem("adk-theme", nextTheme);
+  updateThemeToggle();
+});
+updateThemeToggle();
 
 // --- helpers ------------------------------------------------------------
 
