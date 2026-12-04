@@ -1,0 +1,23 @@
+# Base dependencies shared by every onboarded agent.
+# An agent that needs more puts them in its own agents/<name>/requirements.txt;
+# the shared Dockerfile appends that file to this one.
+
+# The ADK, with the A2A extra - that extra is what provides `to_a2a`, the
+# agent-card builder and the A2A server routes.
+google-adk[a2a]>=2.0.0,<3.0.0
+
+# LiteLLM is how ADK reaches non-Google models such as OpenAI's.
+litellm>=1.63.0
+
+# The A2A server runs on Starlette; uvicorn serves it.
+uvicorn[standard]>=0.30.0
+
+# Self-registration with the supervisor.
+httpx>=0.27.0
+
+# Loads .env for local development only (no effect in the container).
+python-dotenv>=1.0.0
+
+# IANA timezone database for zoneinfo. Windows ships no system tz database and
+# slim Linux images may not either.
+tzdata>=2024.1

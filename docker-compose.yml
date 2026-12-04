@@ -1,0 +1,97 @@
+# Run the whole system locally: the supervisor plus two sample agents, each in
+# its own container, exactly as they run in Azure.
+#
+#   docker compose up --build
+#   open http://localhost:8080
+#
+# Nothing here wires the supervisor to the agents. The agents announce
+# themselves to SUPERVISOR_URL on startup, which is the same mechanism a new
+# agent uses in production - so if onboarding works here, it works there.
+#
+# To watch discovery happen, start the supervisor alone and add an agent after:
+#
+#   docker compose up supervisor
+#   docker compose up time-agent          # appears in the UI within seconds
+
+name: adk-multi-agent
+
+x-agent-common: &agent-common
+  restart: unless-stopped
+  environment: &agent-env
+    OPENAI_API_KEY: ${OPENAI_API_KEY:?set OPENAI_API_KEY in .env}
+    OPENAI_MODEL: ${OPENAI_MODEL:-openai/gpt-4o-mini}
+    OPENAI_API_BASE: ${OPENAI_API_BASE:-}
+    SUPERVISOR_URL: http://supervisor:8080
+    REGISTRY_TOKEN: ${REGISTRY_TOKEN:-}
+    REGISTER_INTERVAL_SECONDS: "30"
+    LOG_LEVEL: ${LOG_LEVEL:-INFO}
+  depends_on:
+    supervisor:
+      condition: service_healthy
+
+services:
+  supervisor:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: adk-supervisor:local
+    ports:
+      - "8080:8080"
+    restart: unless-stopped
+    environment:
+      OPENAI_API_KEY: ${OPENAI_API_KEY:?set OPENAI_API_KEY in .env}
+      OPENAI_MODEL: ${OPENAI_MODEL:-openai/gpt-4o-mini}
+      OPENAI_API_BASE: ${OPENAI_API_BASE:-}
+      APP_NAME: adk-supervisor
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      REGISTRY_TOKEN: ${REGISTRY_TOKEN:-}
+      REGISTRY_REFRESH_SECONDS: "30"
+      # Deliberately empty: the agents below register themselves. Set this to a
+      # comma-separated list of base URLs to pin agents that cannot call back.
+      A2A_AGENT_URLS: ${A2A_AGENT_URLS:-}
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  time-agent:
+    <<: *agent-common
+    build:
+      context: .
+      dockerfile: agents/Dockerfile
+      args:
+        AGENT_DIR: time_agent
+    image: adk-agent-time:local
+    ports:
+      - "8081:8080"
+    environment:
+      <<: *agent-env
+      # ADK only permits plain HTTP agent URLs on loopback. The proxy shares
+      # the supervisor's network namespace and forwards this port to the agent.
+      AGENT_PUBLIC_URL: http://127.0.0.1:8081
+
+  travel-agent:
+    <<: *agent-common
+    build:
+      context: .
+      dockerfile: agents/Dockerfile
+      args:
+        AGENT_DIR: travel_agent
+    image: adk-agent-travel:local
+    ports:
+      - "8082:8080"
+    environment:
+      <<: *agent-env
+      AGENT_PUBLIC_URL: http://127.0.0.1:8082
+
+  agent-loopback-proxy:
+    image: caddy:2-alpine
+    network_mode: "service:supervisor"
+    depends_on:
+      supervisor:
+        condition: service_healthy
+    volumes:
+      - ./compose/Caddyfile:/etc/caddy/Caddyfile:ro
+    restart: unless-stopped

@@ -20,7 +20,7 @@ variable "container_app_environment_id" {
 }
 
 variable "image" {
-  description = "Fully qualified image reference to run, e.g. docker.io/user/adk-chat:v1."
+  description = "Fully qualified image reference to run, e.g. docker.io/user/adk-supervisor:latest."
   type        = string
 }
 
@@ -49,6 +49,17 @@ variable "openai_api_key" {
   sensitive   = true
 }
 
+variable "registry_token" {
+  description = <<-EOT
+    Shared secret guarding the supervisor's agent-registry write endpoints.
+    Stored as a Container App secret. Empty leaves the registry open, which is
+    acceptable only when nothing untrusted can reach it.
+  EOT
+  type        = string
+  default     = ""
+  sensitive   = true
+}
+
 variable "env" {
   description = "Plain (non-secret) environment variables."
   type        = map(string)
@@ -58,6 +69,12 @@ variable "env" {
 variable "target_port" {
   type    = number
   default = 8080
+}
+
+variable "external_enabled" {
+  description = "Whether ingress is reachable from outside the Container Apps environment."
+  type        = bool
+  default     = true
 }
 
 variable "cpu" {
@@ -100,6 +117,10 @@ locals {
   # is empty is not itself a secret - only its contents are - so unmarking
   # just this boolean is safe and leaks nothing into the plan output.
   use_registry_credentials = nonsensitive(var.registry_password) != ""
+
+  # Same reasoning as above: whether a token was supplied is not itself
+  # sensitive, only its value, and for_each rejects sensitive values.
+  use_registry_token = nonsensitive(var.registry_token) != ""
 }
 
 ###############################################################################
@@ -147,6 +168,14 @@ resource "azurerm_container_app" "this" {
     }
   }
 
+  dynamic "secret" {
+    for_each = local.use_registry_token ? toset(["registry-token"]) : toset([])
+    content {
+      name  = "registry-token"
+      value = var.registry_token
+    }
+  }
+
   dynamic "registry" {
     for_each = local.use_registry_credentials ? toset(["registry"]) : toset([])
     content {
@@ -157,7 +186,7 @@ resource "azurerm_container_app" "this" {
   }
 
   ingress {
-    external_enabled           = true
+    external_enabled           = var.external_enabled
     target_port                = var.target_port
     transport                  = "auto"
     allow_insecure_connections = false
@@ -180,7 +209,7 @@ resource "azurerm_container_app" "this" {
     }
 
     container {
-      name   = "chat"
+      name   = "app"
       image  = var.image
       cpu    = var.cpu
       memory = var.memory
@@ -189,6 +218,14 @@ resource "azurerm_container_app" "this" {
       env {
         name        = "OPENAI_API_KEY"
         secret_name = "openai-api-key"
+      }
+
+      dynamic "env" {
+        for_each = local.use_registry_token ? toset(["registry-token"]) : toset([])
+        content {
+          name        = "REGISTRY_TOKEN"
+          secret_name = "registry-token"
+        }
       }
 
       dynamic "env" {

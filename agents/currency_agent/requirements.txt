@@ -1,0 +1,6 @@
+# Extra dependencies for THIS agent only.
+# agents/requirements.txt already provides the ADK, LiteLLM, uvicorn and httpx;
+# list only what you add on top, e.g.:
+#
+#   pandas>=2.2
+#   azure-storage-blob>=12.19

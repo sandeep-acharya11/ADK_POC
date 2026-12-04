@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>ADK Chat</title>
+<title>ADK Supervisor</title>
 <style>
   :root {
     color-scheme: light dark;
@@ -16,6 +16,9 @@
     --accent-text: #ffffff;
     --bubble-bot: #eef1f6;
     --danger: #b42318;
+    --ok: #15803d;
+    --warn: #b45309;
+    --chip: #eef1f6;
   }
   @media (prefers-color-scheme: dark) {
     :root {
@@ -27,6 +30,9 @@
       --accent: #4b82f0;
       --bubble-bot: #212632;
       --danger: #ff8077;
+      --ok: #4ade80;
+      --warn: #fbbf24;
+      --chip: #212632;
     }
   }
   * { box-sizing: border-box; }
@@ -40,13 +46,21 @@
     justify-content: center;
   }
   .app {
-    width: min(820px, 100%);
-    display: flex;
-    flex-direction: column;
+    width: min(1180px, 100%);
+    display: grid;
+    grid-template-columns: 1fr 320px;
     background: var(--panel);
     border-left: 1px solid var(--border);
     border-right: 1px solid var(--border);
+    overflow: hidden;
   }
+  @media (max-width: 880px) {
+    .app { grid-template-columns: 1fr; }
+    aside { display: none; }
+  }
+
+  /* ---- main column ---- */
+  main { display: flex; flex-direction: column; min-width: 0; }
   header {
     padding: 14px 16px;
     border-bottom: 1px solid var(--border);
@@ -57,189 +71,524 @@
   header h1 { font-size: 16px; margin: 0; font-weight: 650; }
   header .sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
   header .spacer { flex: 1; }
+
   button {
     font: inherit;
-    border-radius: 8px;
     border: 1px solid var(--border);
     background: transparent;
     color: var(--text);
-    padding: 7px 12px;
+    border-radius: 8px;
+    padding: 6px 11px;
     cursor: pointer;
   }
-  button:hover { border-color: var(--accent); }
+  button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
   button:disabled { opacity: .5; cursor: default; }
-  #log {
-    flex: 1;
-    overflow-y: auto;
-    padding: 18px 16px;
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
+  button.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-text);
   }
-  .msg { display: flex; }
-  .msg.user { justify-content: flex-end; }
-  .bubble {
-    max-width: 78%;
-    padding: 10px 13px;
-    border-radius: 14px;
-    line-height: 1.5;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
+  button.primary:hover:not(:disabled) { color: var(--accent-text); filter: brightness(1.08); }
+
+  #log { flex: 1; overflow-y: auto; padding: 18px 16px; display: flex; flex-direction: column; gap: 14px; }
+  .msg { max-width: 86%; padding: 10px 13px; border-radius: 13px; line-height: 1.5; white-space: pre-wrap; word-wrap: break-word; }
+  .msg.user { align-self: flex-end; background: var(--accent); color: var(--accent-text); border-bottom-right-radius: 4px; }
+  .msg.bot { align-self: flex-start; background: var(--bubble-bot); border-bottom-left-radius: 4px; }
+  .msg.err { align-self: flex-start; background: transparent; border: 1px solid var(--danger); color: var(--danger); }
+  .turn { display: flex; flex-direction: column; gap: 8px; }
+
+  .empty { margin: auto; text-align: center; color: var(--muted); max-width: 420px; }
+  .empty h2 { font-size: 15px; margin: 0 0 8px; color: var(--text); }
+  .empty p { margin: 0 0 14px; font-size: 13px; line-height: 1.6; }
+  .samples { display: flex; flex-direction: column; gap: 6px; }
+  .samples button { text-align: left; font-size: 13px; color: var(--muted); }
+
+  /* ---- plan + trace ---- */
+  details.work {
+    align-self: flex-start;
+    max-width: 86%;
+    font-size: 12.5px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: transparent;
   }
-  .msg.user .bubble { background: var(--accent); color: var(--accent-text); border-bottom-right-radius: 4px; }
-  .msg.bot  .bubble { background: var(--bubble-bot); border-bottom-left-radius: 4px; }
-  .msg.error .bubble { background: transparent; border: 1px solid var(--danger); color: var(--danger); }
-  .tools { font-size: 11px; color: var(--muted); margin-top: 6px; }
-  .empty { color: var(--muted); font-size: 14px; text-align: center; margin: auto 0; }
-  .dots span {
-    display: inline-block; width: 6px; height: 6px; margin-right: 3px;
-    border-radius: 50%; background: var(--muted); animation: blink 1.2s infinite;
+  details.work > summary {
+    cursor: pointer;
+    padding: 7px 11px;
+    color: var(--muted);
+    list-style: none;
+    user-select: none;
   }
-  .dots span:nth-child(2) { animation-delay: .2s; }
-  .dots span:nth-child(3) { animation-delay: .4s; }
-  @keyframes blink { 0%, 60%, 100% { opacity: .25 } 30% { opacity: 1 } }
-  form {
-    display: flex; gap: 8px; padding: 12px 16px;
-    border-top: 1px solid var(--border);
+  details.work > summary::-webkit-details-marker { display: none; }
+  details.work > summary::before { content: "\25B8 "; }
+  details.work[open] > summary::before { content: "\25BE "; }
+  .work-body { padding: 0 11px 10px; border-top: 1px solid var(--border); }
+  .work-section { margin-top: 9px; }
+  .work-section h4 {
+    margin: 0 0 5px;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: .06em;
+    color: var(--muted);
+    font-weight: 600;
   }
+  .goal { color: var(--muted); font-style: italic; margin-bottom: 6px; }
+  ol.steps { margin: 0; padding-left: 18px; }
+  ol.steps li { margin-bottom: 4px; line-height: 1.45; }
+  .agent-chip {
+    display: inline-block;
+    background: var(--chip);
+    border-radius: 5px;
+    padding: 0 5px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11.5px;
+  }
+  .call { margin-bottom: 7px; line-height: 1.45; }
+  .call .req { color: var(--muted); }
+  .call .resp { margin-top: 2px; }
+  .status { font-size: 11px; font-weight: 600; }
+  .status.ok { color: var(--ok); }
+  .status.error { color: var(--danger); }
+  .status.pending { color: var(--warn); }
+
+  /* ---- composer ---- */
+  form { border-top: 1px solid var(--border); padding: 11px; display: flex; gap: 9px; align-items: flex-end; }
   textarea {
-    flex: 1; resize: none; font: inherit; padding: 10px 12px;
-    border-radius: 10px; border: 1px solid var(--border);
-    background: var(--bg); color: var(--text); max-height: 160px;
+    flex: 1;
+    font: inherit;
+    resize: none;
+    padding: 9px 11px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text);
+    max-height: 160px;
   }
   textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
-  form button { background: var(--accent); color: var(--accent-text); border-color: transparent; padding: 0 18px; }
+
+  /* ---- sidebar ---- */
+  aside {
+    border-left: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    background: var(--bg);
+  }
+  aside header { background: var(--panel); }
+  .roster { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+  .agent {
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 9px 10px;
+    background: var(--panel);
+  }
+  .agent .name {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12.5px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .dot { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+  .dot.live { background: var(--ok); }
+  .dot.unreachable { background: var(--danger); }
+  .agent .desc { font-size: 12px; color: var(--muted); margin-top: 4px; line-height: 1.45; }
+  .agent .skills { font-size: 11px; color: var(--muted); margin-top: 5px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .agent .err { font-size: 11px; color: var(--danger); margin-top: 5px; }
+  .roster .none { color: var(--muted); font-size: 12.5px; line-height: 1.6; padding: 4px; }
+  .roster .none code {
+    display: block;
+    margin-top: 8px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 7px;
+    font-size: 11px;
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+  .onboard {
+    border-top: 1px solid var(--border);
+    padding: 10px 12px;
+    background: var(--panel);
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .onboard label { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; }
+  .onboard .row { display: flex; gap: 6px; }
+  .onboard input {
+    flex: 1;
+    min-width: 0;
+    font: inherit;
+    font-size: 12.5px;
+    padding: 6px 8px;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text);
+  }
+  .onboard .note { font-size: 11px; color: var(--muted); line-height: 1.45; }
+  .onboard .note.bad { color: var(--danger); }
+  .onboard .note.good { color: var(--ok); }
 </style>
 </head>
 <body>
 <div class="app">
-  <header>
-    <div>
-      <h1>ADK Chat</h1>
-      <div class="sub">Google ADK agent &middot; OpenAI model &middot; Azure Container Apps</div>
+  <main>
+    <header>
+      <div>
+        <h1>ADK Supervisor</h1>
+        <div class="sub" id="status">Plans a goal, then delegates over A2A</div>
+      </div>
+      <div class="spacer"></div>
+      <button id="reset" type="button">New conversation</button>
+    </header>
+
+    <div id="log">
+      <div class="empty" id="empty">
+        <h2>Ask for something that needs more than one specialist</h2>
+        <p>
+          The supervisor writes a plan, delegates each step to an agent it
+          discovered over A2A, and assembles the answer. Open
+          <em>plan &amp; delegation</em> under any reply to see exactly what it did.
+        </p>
+        <div class="samples" id="samples"></div>
+      </div>
     </div>
-    <div class="spacer"></div>
-    <button id="reset" type="button">New chat</button>
-  </header>
 
-  <div id="log"><div class="empty">Ask the agent anything. Try &ldquo;what time is it in Tokyo?&rdquo; to see a tool call.</div></div>
+    <form id="composer">
+      <textarea id="input" rows="1" placeholder="Ask the supervisor..." autofocus></textarea>
+      <button class="primary" id="send" type="submit">Send</button>
+    </form>
+  </main>
 
-  <form id="form">
-    <textarea id="input" rows="1" placeholder="Type a message, Enter to send" autocomplete="off"></textarea>
-    <button type="submit" id="send">Send</button>
-  </form>
+  <aside>
+    <header>
+      <div>
+        <h1>Connected agents</h1>
+        <div class="sub" id="roster-status">Loading...</div>
+      </div>
+      <div class="spacer"></div>
+      <button id="refresh" type="button" title="Re-fetch every agent card now">Refresh</button>
+    </header>
+
+    <div class="roster" id="roster"></div>
+
+    <div class="onboard">
+      <label for="agent-url">Onboard an agent</label>
+      <div class="row">
+        <input id="agent-url" type="url" placeholder="https://my-agent.example.com" />
+        <button id="onboard" type="button">Add</button>
+      </div>
+      <div class="note" id="onboard-note">
+        Paste the base URL of any A2A service. Agents built with
+        <code>agentkit</code> register themselves and appear here on their own.
+      </div>
+    </div>
+  </aside>
 </div>
 
 <script>
-  const log = document.getElementById('log');
-  const form = document.getElementById('form');
-  const input = document.getElementById('input');
-  const send = document.getElementById('send');
-  const resetBtn = document.getElementById('reset');
+const SAMPLES = [
+  "What time is it in Tokyo right now?",
+  "How long is the flight from Bengaluru to San Francisco?",
+  "I fly Mumbai to London Heathrow leaving at 02:15. When do I land, London time?",
+  "Which agents can you call, and what is each one for?",
+];
 
-  // Keep the session id in the tab so a refresh continues the conversation.
-  let sessionId = sessionStorage.getItem('adk_session_id') || null;
+const log = document.getElementById("log");
+const empty = document.getElementById("empty");
+const form = document.getElementById("composer");
+const input = document.getElementById("input");
+const sendBtn = document.getElementById("send");
+const statusEl = document.getElementById("status");
+const rosterEl = document.getElementById("roster");
+const rosterStatus = document.getElementById("roster-status");
+const onboardNote = document.getElementById("onboard-note");
+const agentUrlInput = document.getElementById("agent-url");
 
-  function clearEmpty() {
-    const empty = log.querySelector('.empty');
-    if (empty) empty.remove();
+let sessionId = null;
+let busy = false;
+
+// --- helpers ------------------------------------------------------------
+
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function scrollToEnd() {
+  log.scrollTop = log.scrollHeight;
+}
+
+function addMessage(role, text) {
+  if (empty.parentNode) empty.parentNode.removeChild(empty);
+  const node = el("div", "msg " + role, text);
+  log.appendChild(node);
+  scrollToEnd();
+  return node;
+}
+
+// --- plan and delegation trace -----------------------------------------
+
+function buildWorkPanel(plan, trace) {
+  const hasPlan = plan && plan.steps && plan.steps.length;
+  const delegations = (trace || []).filter((s) => s.kind === "delegation");
+  if (!hasPlan && !delegations.length) return null;
+
+  const summaryBits = [];
+  if (hasPlan) summaryBits.push(plan.steps.length + " step" + (plan.steps.length === 1 ? "" : "s"));
+  if (delegations.length) {
+    const names = [...new Set(delegations.map((s) => s.name))];
+    summaryBits.push(names.join(", "));
   }
 
-  function addMessage(role, text, tools) {
-    clearEmpty();
-    const wrap = document.createElement('div');
-    wrap.className = 'msg ' + role;
-    const bubble = document.createElement('div');
-    bubble.className = 'bubble';
-    bubble.textContent = text;
-    if (tools && tools.length) {
-      const t = document.createElement('div');
-      t.className = 'tools';
-      t.textContent = 'tools used: ' + tools.join(', ');
-      bubble.appendChild(t);
+  const details = el("details", "work");
+  details.appendChild(el("summary", null, "plan & delegation — " + summaryBits.join(" · ")));
+
+  const body = el("div", "work-body");
+
+  if (hasPlan) {
+    const section = el("div", "work-section");
+    section.appendChild(el("h4", null, "Plan"));
+    if (plan.goal) section.appendChild(el("div", "goal", plan.goal));
+    const ol = el("ol", "steps");
+    for (const step of plan.steps) {
+      const li = document.createElement("li");
+      li.appendChild(el("span", "agent-chip", step.agent));
+      li.appendChild(document.createTextNode(" " + step.action));
+      ol.appendChild(li);
     }
-    wrap.appendChild(bubble);
-    log.appendChild(wrap);
-    log.scrollTop = log.scrollHeight;
-    return wrap;
+    section.appendChild(ol);
+    body.appendChild(section);
   }
 
-  function addTyping() {
-    clearEmpty();
-    const wrap = document.createElement('div');
-    wrap.className = 'msg bot';
-    wrap.innerHTML = '<div class="bubble"><span class="dots"><span></span><span></span><span></span></span></div>';
-    log.appendChild(wrap);
-    log.scrollTop = log.scrollHeight;
-    return wrap;
+  if (delegations.length) {
+    const section = el("div", "work-section");
+    section.appendChild(el("h4", null, "Agent calls"));
+    for (const step of delegations) {
+      const call = el("div", "call");
+      const head = document.createElement("div");
+      head.appendChild(el("span", "agent-chip", step.name));
+      head.appendChild(document.createTextNode(" "));
+      head.appendChild(el("span", "status " + step.status, step.status));
+      call.appendChild(head);
+      if (step.request) call.appendChild(el("div", "req", "→ " + step.request));
+      if (step.response) call.appendChild(el("div", "resp", "← " + step.response));
+      section.appendChild(call);
+    }
+    body.appendChild(section);
   }
 
-  function autosize() {
-    input.style.height = 'auto';
-    input.style.height = Math.min(input.scrollHeight, 160) + 'px';
-  }
-  input.addEventListener('input', autosize);
+  details.appendChild(body);
+  return details;
+}
 
-  input.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      form.requestSubmit();
+// --- chat ---------------------------------------------------------------
+
+async function send(text) {
+  if (busy || !text.trim()) return;
+  busy = true;
+  sendBtn.disabled = true;
+  statusEl.textContent = "Planning and delegating...";
+
+  addMessage("user", text);
+  const thinking = addMessage("bot", "...");
+
+  try {
+    const response = await fetch("/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: text, session_id: sessionId }),
+    });
+
+    if (!response.ok) {
+      const detail = await response.json().catch(() => ({}));
+      throw new Error(detail.detail || "HTTP " + response.status);
     }
-  });
 
-  form.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const message = input.value.trim();
-    if (!message) return;
+    const data = await response.json();
+    sessionId = data.session_id;
+    thinking.textContent = data.reply;
 
-    addMessage('user', message);
-    input.value = '';
-    autosize();
-    send.disabled = true;
-    const typing = addTyping();
-
-    try {
-      const res = await fetch('/api/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message, session_id: sessionId })
-      });
-      const data = await res.json().catch(() => ({}));
-      typing.remove();
-
-      if (!res.ok) {
-        addMessage('error', data.detail || ('Request failed (' + res.status + ')'));
-        return;
-      }
-      sessionId = data.session_id;
-      sessionStorage.setItem('adk_session_id', sessionId);
-      addMessage('bot', data.reply, data.tool_calls);
-    } catch (err) {
-      typing.remove();
-      addMessage('error', 'Network error: ' + err.message);
-    } finally {
-      send.disabled = false;
-      input.focus();
+    const work = buildWorkPanel(data.plan, data.trace);
+    if (work) {
+      log.insertBefore(work, thinking);
     }
-  });
+    scrollToEnd();
 
-  resetBtn.addEventListener('click', async () => {
-    if (sessionId) {
-      try {
-        await fetch('/api/reset', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ session_id: sessionId })
-        });
-      } catch (_) { /* resetting locally is enough for the UI */ }
-    }
-    sessionId = null;
-    sessionStorage.removeItem('adk_session_id');
-    log.innerHTML = '<div class="empty">New conversation started.</div>';
+    // A turn may have onboarded or lost an agent; keep the roster honest.
+    loadRoster();
+  } catch (err) {
+    thinking.remove();
+    addMessage("err", "The supervisor could not answer: " + err.message);
+  } finally {
+    busy = false;
+    sendBtn.disabled = false;
+    statusEl.textContent = "Plans a goal, then delegates over A2A";
     input.focus();
-  });
+  }
+}
 
+form.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const text = input.value;
+  input.value = "";
+  input.style.height = "auto";
+  send(text);
+});
+
+input.addEventListener("keydown", (event) => {
+  if (event.key === "Enter" && !event.shiftKey) {
+    event.preventDefault();
+    form.requestSubmit();
+  }
+});
+
+input.addEventListener("input", () => {
+  input.style.height = "auto";
+  input.style.height = Math.min(input.scrollHeight, 160) + "px";
+});
+
+document.getElementById("reset").addEventListener("click", async () => {
+  if (sessionId) {
+    await fetch("/api/reset", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ session_id: sessionId }),
+    }).catch(() => {});
+  }
+  sessionId = null;
+  log.innerHTML = "";
+  log.appendChild(empty);
   input.focus();
+});
+
+// --- roster -------------------------------------------------------------
+
+function renderRoster(payload) {
+  rosterEl.innerHTML = "";
+  const agents = payload.agents || [];
+
+  rosterStatus.textContent =
+    agents.length === 0
+      ? "None yet"
+      : payload.live_count + " live" + (agents.length > payload.live_count
+          ? " · " + (agents.length - payload.live_count) + " unreachable"
+          : "");
+
+  if (!agents.length) {
+    const none = el("div", "none");
+    none.appendChild(
+      document.createTextNode(
+        "No agents are connected, so the supervisor has nothing to delegate to. " +
+          "Start one and it will appear here within a few seconds:"
+      )
+    );
+    none.appendChild(
+      el("code", null, ".\\scripts\\run_local.ps1\n\nor\n\ndocker compose up time-agent")
+    );
+    rosterEl.appendChild(none);
+    return;
+  }
+
+  for (const agent of agents) {
+    const card = el("div", "agent");
+
+    const name = el("div", "name");
+    name.appendChild(el("span", "dot " + agent.status));
+    name.appendChild(document.createTextNode(agent.tool_name));
+    card.appendChild(name);
+
+    if (agent.description) card.appendChild(el("div", "desc", agent.description));
+
+    const skills = (agent.skills || []).map((s) => s.name).filter(Boolean);
+    if (skills.length) card.appendChild(el("div", "skills", skills.join(" · ")));
+
+    if (agent.status !== "live" && agent.last_error) {
+      card.appendChild(el("div", "err", agent.last_error));
+    }
+
+    card.title = agent.base_url;
+    rosterEl.appendChild(card);
+  }
+}
+
+async function loadRoster() {
+  try {
+    const response = await fetch("/api/registry/agents");
+    renderRoster(await response.json());
+  } catch {
+    rosterStatus.textContent = "Could not load";
+  }
+}
+
+document.getElementById("refresh").addEventListener("click", async (event) => {
+  const button = event.currentTarget;
+  button.disabled = true;
+  rosterStatus.textContent = "Refreshing...";
+  try {
+    const response = await fetch("/api/registry/refresh", { method: "POST" });
+    if (response.ok) {
+      renderRoster(await response.json());
+    } else {
+      // 401 here means REGISTRY_TOKEN is set, which is expected in a
+      // deployment; the read-only list still works.
+      await loadRoster();
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
+document.getElementById("onboard").addEventListener("click", async (event) => {
+  const url = agentUrlInput.value.trim();
+  if (!url) return;
+  const button = event.currentTarget;
+  button.disabled = true;
+  onboardNote.className = "note";
+  onboardNote.textContent = "Fetching the agent card...";
+
+  try {
+    const response = await fetch("/api/registry/agents", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ base_url: url }),
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.detail || "HTTP " + response.status);
+
+    onboardNote.className = "note good";
+    onboardNote.textContent =
+      "Onboarded as " + data.agent.tool_name + ". The supervisor can use it now.";
+    agentUrlInput.value = "";
+    loadRoster();
+  } catch (err) {
+    onboardNote.className = "note bad";
+    onboardNote.textContent = err.message;
+  } finally {
+    button.disabled = false;
+  }
+});
+
+// --- startup ------------------------------------------------------------
+
+const samplesEl = document.getElementById("samples");
+for (const sample of SAMPLES) {
+  const button = el("button", null, sample);
+  button.type = "button";
+  button.addEventListener("click", () => send(sample));
+  samplesEl.appendChild(button);
+}
+
+loadRoster();
+// The roster changes without the user doing anything - an agent onboards, or
+// one stops answering - so poll rather than leave a stale list on screen.
+setInterval(loadRoster, 15000);
 </script>
 </body>
 </html>
