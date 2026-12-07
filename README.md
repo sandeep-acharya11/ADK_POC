@@ -30,14 +30,22 @@ the **next message** — no restart, no redeploy, no code change.
 
 **Contents**
 
-1. [How it works](#1-how-it-works) · 2. [Layout](#2-layout) ·
-3. [Prerequisites](#3-prerequisites) · 4. [Running locally](#4-running-locally) ·
-5. [Onboarding an agent](#5-onboarding-an-agent) · 6. [Using the API](#6-using-the-api) ·
-7. [How the code works](#7-how-the-code-works) · 8. [Running the containers](#8-running-the-containers-locally) ·
-9. [Deploying to Azure](#9-deploying-to-azure) · 10. [What Terraform creates](#10-what-terraform-creates) ·
-11. [Configuration](#11-configuration-reference) · 12. [Operating it](#12-operating-it) ·
-13. [CI/CD](#13-cicd-sample) · 14. [Troubleshooting](#14-troubleshooting) ·
-15. [Production gaps](#15-before-you-call-this-production)
+1. [How it works](#1-how-it-works)
+2. [Layout](#2-layout)
+3. [Prerequisites](#3-prerequisites)
+4. [Running locally](#4-running-locally)
+5. [Onboarding an agent](#5-onboarding-an-agent)
+6. [Using the API](#6-using-the-api)
+7. [How the code works](#7-how-the-code-works)
+8. [Running the containers locally](#8-running-the-containers-locally)
+9. [Deploying to Azure](#9-deploying-to-azure)
+10. [What Terraform creates](#10-what-terraform-creates)
+11. [Configuration reference](#11-configuration-reference)
+12. [Operating it](#12-operating-it)
+13. [CI/CD sample](#13-cicd-sample)
+14. [Troubleshooting](#14-troubleshooting)
+15. [Before you call this production](#15-before-you-call-this-production)
+16. [Verified against](#16-verified-against)
 
 ---
 
