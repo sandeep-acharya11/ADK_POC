@@ -17,7 +17,7 @@ environment  = "dev"
 # The image is built and pushed to Docker Hub before Terraform runs, so the
 # full reference becomes:  docker.io/<dockerhub_username>/<image_name>:<image_tag>
 dockerhub_username = "your-dockerhub-username"
-image_name         = "adk-chat"
+image_name         = "adk-supervisor"
 image_tag          = "latest"
 
 # Leave dockerhub_token EMPTY if the repository is public - Azure pulls
@@ -27,8 +27,8 @@ image_tag          = "latest"
 
 # --- Secrets ------------------------------------------------------------
 # Prefer the environment variable TF_VAR_openai_api_key over writing the key
-# into this file.
-openai_api_key = "sk-replace-me"
+# into this file. Uncomment only if you intend to keep the key in this file.
+# openai_api_key = "sk-replace-me"
 
 # --- Application --------------------------------------------------------
 openai_model = "openai/gpt-4o-mini"
@@ -43,3 +43,23 @@ min_replicas = 1
 max_replicas = 3
 cpu          = 0.5
 memory       = "1Gi"
+
+# --- Agent Container Apps -----------------------------------------------
+# Add one entry per agent. The image must already exist in the configured
+# container registry before running scripts/deploy_agent.ps1.
+#
+# agents = {
+#   time_agent = {
+#     image   = "docker.io/your-dockerhub-username/adk-agent-time:latest"
+#     internal = true
+#   }
+#   travel_agent = {
+#     image        = "docker.io/your-dockerhub-username/adk-agent-travel:latest"
+#     app_name     = "ca-agent-travel"
+#     internal     = false
+#     cpu          = 0.5
+#     memory       = "1Gi"
+#     min_replicas = 1
+#     max_replicas = 2
+#   }
+# }

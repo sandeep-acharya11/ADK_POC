@@ -15,7 +15,7 @@ terraform {
   #   resource_group_name  = "rg-tfstate"
   #   storage_account_name = "sttfstate<unique>"
   #   container_name       = "tfstate"
-  #   key                  = "adk-chat.tfstate"
+  #   key                  = "adk-supervisor.tfstate"
   # }
 }
 

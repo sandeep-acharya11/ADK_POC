@@ -22,15 +22,15 @@
     $env:TF_VAR_openai_api_key  = "sk-..."
     $env:TF_VAR_dockerhub_token = "dckr_pat_..."
     $env:DOCKERHUB_TOKEN        = "dckr_pat_..."
-    .\scripts\deploy.ps1 -TenantId $tid -DockerHubUser myuser -ImageTag v2 -AutoApprove
+    .\scripts\deploy.ps1 -TenantId $tid -DockerHubUser myuser -AutoApprove
 #>
 [CmdletBinding()]
 param(
     [string]$TenantId,
     [string]$SubscriptionId,
     [string]$DockerHubUser,
-    [string]$ImageName = 'adk-chat',
-    [string]$ImageTag = (Get-Date -Format 'yyyyMMdd-HHmmss'),
+    [string]$ImageName = 'adk-supervisor',
+    [ValidateSet('latest')][string]$ImageTag = 'latest',
     [string]$VarFile = 'terraform.tfvars',
     [switch]$AutoApprove,
     [switch]$SkipLogin,

@@ -1,4 +1,8 @@
 # syntax=docker/dockerfile:1
+#
+# The SUPERVISOR image. It contains no agent code: agents are separate images
+# built from agents/Dockerfile and deployed independently, and the supervisor
+# finds them at runtime through their A2A cards.
 
 ###############################################################################
 # Stage 1 - build wheels for every dependency.
@@ -35,7 +39,7 @@ ENV PYTHONUNBUFFERED=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
     PIP_NO_CACHE_DIR=1 \
     PORT=8080 \
-    APP_NAME=adk-chat
+    APP_NAME=adk-supervisor
 
 # curl is only here for the HEALTHCHECK below; drop both if you would rather
 # rely solely on the Container App probes defined in Terraform.
@@ -62,7 +66,13 @@ EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
     CMD curl -fsS "http://127.0.0.1:${PORT}/healthz" || exit 1
 
-# Single worker: ADK's in-memory session service is per-process, so extra
-# workers would each hold a different slice of the conversation history.
-# Scale out with Container App replicas plus SESSION_DB_URL instead.
+# Single worker, and realistically a single replica.
+#
+# Two pieces of state live in this process: ADK's in-memory sessions, and the
+# agent registry. SESSION_DB_URL moves the first out. The second has no such
+# escape hatch here - a heartbeat lands on one replica, so with several
+# replicas each would hold a different view of who is onboarded. Running one
+# replica is the honest configuration for this POC; sharing the registry
+# properly means putting it behind a database or splitting it into its own
+# service. See the README.
 CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT} --workers 1 --proxy-headers --forwarded-allow-ips='*'"]

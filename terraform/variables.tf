@@ -57,7 +57,7 @@ variable "tags" {
   type        = map(string)
   default = {
     managed-by = "terraform"
-    workload   = "adk-chat"
+    workload   = "adk-multi-agent"
   }
 }
 
@@ -95,21 +95,31 @@ variable "registry_server" {
 }
 
 variable "image_name" {
-  description = "Docker Hub repository name, without the username prefix."
+  description = "Docker Hub repository name for the supervisor, without the username prefix."
   type        = string
-  default     = "adk-chat"
+  default     = "adk-supervisor"
 }
 
 variable "image_tag" {
-  description = "Tag of the image to deploy. Pass a build-specific tag from CI rather than 'latest'."
+  description = "Tag of the supervisor image to deploy. Deploy scripts build and apply latest."
   type        = string
   default     = "latest"
+
+  validation {
+    condition     = var.image_tag == "latest"
+    error_message = "image_tag must be latest."
+  }
 }
 
 variable "container_image" {
   description = "Full image reference. Leave empty to build it from registry_server, dockerhub_username, image_name and image_tag."
   type        = string
   default     = ""
+
+  validation {
+    condition     = var.container_image == "" || endswith(var.container_image, ":latest")
+    error_message = "container_image must be empty or use the :latest tag."
+  }
 }
 
 ###############################################################################
@@ -135,9 +145,89 @@ variable "openai_api_base" {
 }
 
 variable "agent_instruction" {
-  description = "System prompt for the agent. Empty uses the default baked into the image."
+  description = "System prompt for the supervisor. Empty uses the default baked into the image."
   type        = string
   default     = ""
+}
+
+variable "agents" {
+  description = "Agent Container Apps to deploy in the shared Container Apps environment, keyed by agent name."
+  type = map(object({
+    image        = string
+    app_name     = optional(string)
+    internal     = optional(bool, false)
+    cpu          = optional(number, 0.5)
+    memory       = optional(string, "1Gi")
+    min_replicas = optional(number, 1)
+    max_replicas = optional(number, 2)
+  }))
+  default = {}
+
+  validation {
+    condition     = alltrue([for agent in values(var.agents) : endswith(agent.image, ":latest")])
+    error_message = "Every agents[*].image must use the :latest tag."
+  }
+}
+
+###############################################################################
+# Agent registry
+#
+# These settings control how the supervisor discovers and tracks agents.
+###############################################################################
+
+variable "registry_token" {
+  description = <<-EOT
+    Shared secret required by the supervisor's registry write endpoints
+    (X-Registry-Token header). Agents must be given the same value.
+    Empty leaves the registry open: anyone who can reach the supervisor can
+    point it at an agent of their choosing, so set this whenever ingress is
+    public.
+  EOT
+  type        = string
+  default     = ""
+  sensitive   = true
+}
+
+variable "a2a_agent_urls" {
+  description = <<-EOT
+    Base URLs of agents to register at startup, for agents that cannot
+    self-register. Normally empty: agents deployed with scripts/deploy_agent.ps1
+    announce themselves.
+  EOT
+  type        = list(string)
+  default     = []
+}
+
+variable "registry_refresh_seconds" {
+  description = "How often the supervisor re-fetches every agent card and re-checks liveness."
+  type        = number
+  default     = 60
+}
+
+variable "registry_ttl_seconds" {
+  description = <<-EOT
+    Drop an agent that has been unreachable for this long. 0 keeps unreachable
+    agents listed (and marked unreachable) indefinitely, which is friendlier
+    during a POC because a restarted agent keeps its place.
+  EOT
+  type        = number
+  default     = 0
+}
+
+###############################################################################
+# Orchestration limits
+###############################################################################
+
+variable "max_delegations_per_turn" {
+  description = "Most agent calls the supervisor may make for one user message."
+  type        = number
+  default     = 12
+}
+
+variable "max_llm_calls_per_turn" {
+  description = "Hard ceiling on LLM calls for one user message, as a backstop against loops."
+  type        = number
+  default     = 40
 }
 
 variable "log_level" {

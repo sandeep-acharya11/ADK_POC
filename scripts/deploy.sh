@@ -15,8 +15,8 @@ set -euo pipefail
 TENANT_ID="${ARM_TENANT_ID:-}"
 SUBSCRIPTION_ID="${ARM_SUBSCRIPTION_ID:-}"
 DOCKERHUB_USER="${DOCKERHUB_USER:-}"
-IMAGE_NAME="adk-chat"
-IMAGE_TAG="$(date +%Y%m%d-%H%M%S)"
+IMAGE_NAME="adk-supervisor"
+IMAGE_TAG="latest"
 REGISTRY_SERVER="docker.io"
 VAR_FILE="terraform.tfvars"
 AUTO_APPROVE=""
@@ -35,6 +35,11 @@ while [[ $# -gt 0 ]]; do
     *) echo "Unknown argument: $1" >&2; exit 1 ;;
   esac
 done
+
+if [[ "$IMAGE_TAG" != "latest" ]]; then
+  echo "ERROR: Azure deployments must use the latest image tag." >&2
+  exit 1
+fi
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TF_DIR="$REPO_ROOT/terraform"

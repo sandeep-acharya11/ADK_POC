@@ -1,7 +1,15 @@
-# Google Agent Development Kit - the agent framework itself.
-# Add the [db] extra (google-adk[db]) if you set SESSION_DB_URL, since
-# DatabaseSessionService needs SQLAlchemy.
-google-adk>=2.0.0,<3.0.0
+# Dependencies for the SUPERVISOR service (this repo's app/ package).
+# Onboarded agents have their own, smaller list in agents/requirements.txt.
+
+# Google Agent Development Kit, with the A2A extra.
+#
+# That extra is not optional here: it brings in a2a-sdk, which is what
+# RemoteA2aAgent uses to resolve an agent card and call a remote agent. Without
+# it the supervisor can hold a registry but cannot delegate to anything.
+#
+# Add the [db] extra as well (google-adk[a2a,db]) if you set SESSION_DB_URL,
+# since DatabaseSessionService needs SQLAlchemy.
+google-adk[a2a]>=2.0.0,<3.0.0
 
 # LiteLLM is how ADK reaches non-Google models such as OpenAI's.
 litellm>=1.63.0
@@ -11,9 +19,12 @@ fastapi>=0.115.0
 uvicorn[standard]>=0.30.0
 pydantic>=2.7.0
 
+# Fetching agent cards from the registry.
+httpx>=0.27.0
+
 # Loads .env for local development only (no effect in the container).
 python-dotenv>=1.0.0
 
 # IANA timezone database for zoneinfo. Windows ships no system tz database and
-# slim Linux images may not either, so the get_current_time tool needs this.
+# slim Linux images may not either.
 tzdata>=2024.1

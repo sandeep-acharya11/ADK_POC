@@ -1,0 +1,13 @@
+{
+	auto_https off
+}
+
+http://127.0.0.1:8081 {
+	bind 127.0.0.1
+	reverse_proxy time-agent:8080
+}
+
+http://127.0.0.1:8082 {
+	bind 127.0.0.1
+	reverse_proxy travel-agent:8080
+}
