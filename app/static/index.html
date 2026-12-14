@@ -214,6 +214,47 @@
   .status.error { color: var(--danger); }
   .status.pending { color: var(--warn); }
 
+  /* ---- live execution flow ---- */
+  .execution {
+    align-self: stretch;
+    min-width: 0;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--surface-raised);
+    padding: 11px 12px 9px;
+  }
+  .execution-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 10px; }
+  .execution-head strong { font-size: 12px; font-weight: 650; }
+  .execution-head span { color: var(--muted); font-size: 11px; }
+  .flow-track { display: flex; align-items: stretch; min-width: 0; overflow-x: auto; padding: 2px 2px 8px; }
+  .flow-node {
+    flex: 0 0 180px;
+    width: 180px;
+    min-height: 100px;
+    padding: 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--panel);
+    transition: border-color .2s ease, background .2s ease, box-shadow .2s ease;
+  }
+  .flow-node.running { border-color: var(--accent); background: var(--soft-accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 12%, transparent); }
+  .flow-node.ok { border-color: color-mix(in srgb, var(--ok) 55%, var(--border)); }
+  .flow-node.error { border-color: var(--danger); }
+  .flow-node.blocked { border-color: var(--warn); border-style: dashed; }
+  .flow-node.skipped { border-style: dashed; }
+  .flow-node .flow-role { color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: .04em; }
+  .flow-node .flow-name { margin-top: 3px; font-size: 12px; font-weight: 650; overflow-wrap: anywhere; }
+  .flow-node .flow-action { margin-top: 5px; color: var(--muted); font-size: 11px; line-height: 1.4; overflow-wrap: anywhere; }
+  .flow-node .flow-state { margin-top: 7px; color: var(--muted); font-size: 10px; font-weight: 600; }
+  .flow-node.running .flow-state { color: var(--accent); }
+  .flow-node.ok .flow-state { color: var(--ok); }
+  .flow-node.error .flow-state { color: var(--danger); }
+  .flow-node.blocked .flow-state { color: var(--warn); }
+  .flow-connector { position: relative; flex: 0 0 24px; height: 1px; margin: 31px 4px 0; background: var(--border); }
+  .flow-connector::after { position: absolute; top: -4px; right: 0; width: 7px; height: 7px; border-top: 1px solid var(--muted); border-right: 1px solid var(--muted); content: ""; transform: rotate(45deg); }
+  .flow-connector.active { background: var(--accent); }
+  .flow-connector.active::after { border-color: var(--accent); }
+
   /* ---- composer ---- */
   form { flex: none; border-top: 1px solid var(--border); padding: 14px clamp(12px, 3vw, 28px); display: flex; gap: 10px; align-items: flex-end; background: var(--panel); }
   textarea {
@@ -311,6 +352,9 @@
     .header-actions button { padding: 7px 9px; font-size: 12px; }
     #log { padding: 18px 12px; }
     .msg, details.work { max-width: 94%; }
+    .execution { padding: 9px; }
+    .flow-node { flex-basis: 185px; width: 185px; }
+    .flow-connector { flex-basis: 26px; margin-left: 4px; margin-right: 4px; }
     form { padding: 10px; gap: 7px; }
   }
 </style>
@@ -534,6 +578,122 @@ function buildWorkPanel(plan, trace) {
   return details;
 }
 
+function createFlowNode(role, name, action, state) {
+  const node = el("div", "flow-node " + state);
+  node.appendChild(el("div", "flow-role", role));
+  node.appendChild(el("div", "flow-name", name));
+  node.appendChild(el("div", "flow-action", action));
+  node.appendChild(el("div", "flow-state", state));
+  return node;
+}
+
+function setFlowNode(node, state, action, label) {
+  node.className = "flow-node " + state;
+  node.querySelector(".flow-action").textContent = action;
+  node.querySelector(".flow-state").textContent = label || state;
+}
+
+function createExecutionFlow() {
+  const root = el("section", "execution");
+  const head = el("div", "execution-head");
+  head.appendChild(el("strong", null, "Live execution"));
+  const summary = el("span", null, "Supervisor is planning");
+  head.appendChild(summary);
+  root.appendChild(head);
+
+  const track = el("div", "flow-track");
+  root.appendChild(track);
+  const supervisor = createFlowNode("Orchestrator", "O.R.B.I.T supervisor", "Planning the request", "running");
+  track.appendChild(supervisor);
+  return { root, track, summary, supervisor, nodes: [], calls: new Map() };
+}
+
+function appendFlowStep(flow, name, action, role = "Agent") {
+  const connector = el("div", "flow-connector");
+  flow.track.appendChild(connector);
+  const node = createFlowNode(role, name, action, "queued");
+  flow.track.appendChild(node);
+  const step = { name, node, connector, role, status: "queued" };
+  flow.nodes.push(step);
+  return step;
+}
+
+function applyExecutionEvent(flow, event) {
+  if (event.type === "session") {
+    sessionId = event.session_id;
+  } else if (event.type === "plan") {
+    const steps = event.plan?.steps || [];
+    setFlowNode(flow.supervisor, "ok", event.plan?.goal || "Plan ready", "Plan ready");
+    flow.summary.textContent = steps.length + " planned step" + (steps.length === 1 ? "" : "s");
+    for (const step of steps) {
+      const role = step.agent === "supervisor" ? "Supervisor task" : "Agent";
+      appendFlowStep(flow, step.agent, step.action, role);
+    }
+  } else if (event.type === "agent.started") {
+    let step = flow.nodes.find((item) => item.name === event.name && item.status === "queued");
+    if (!step) step = appendFlowStep(flow, event.name, event.request);
+    step.status = "running";
+    setFlowNode(step.node, "running", event.request || "Working", "Working");
+    step.connector.classList.add("active");
+    if (event.call_id) flow.calls.set(event.call_id, step);
+    flow.summary.textContent = event.name + " is working";
+  } else if (event.type === "agent.completed") {
+    const step = flow.calls.get(event.call_id) || flow.nodes.find(
+      (item) => item.name === event.name && item.status === "running"
+    );
+    if (step) {
+      step.status = event.status === "ok" || event.status === "cached" ? "ok" : event.status;
+      const action = event.response || step.node.querySelector(".flow-action").textContent;
+      setFlowNode(step.node, step.status, action, event.status);
+      flow.calls.delete(event.call_id);
+    }
+    const activeStep = flow.nodes.find((item) => item.status === "running");
+    flow.summary.textContent = activeStep
+      ? activeStep.name + " is working"
+      : event.status === "error" ? event.name + " failed"
+      : event.status === "blocked" ? event.name + " was blocked"
+      : event.name + " finished";
+  } else if (event.type === "done") {
+    for (const step of flow.nodes) {
+      if (step.status !== "queued") continue;
+      const completed = step.role === "Supervisor task";
+      step.status = completed ? "ok" : "skipped";
+      setFlowNode(step.node, step.status, step.node.querySelector(".flow-action").textContent, completed ? "Complete" : "Not called");
+    }
+    setFlowNode(flow.supervisor, "ok", "Final answer ready", "Complete");
+    flow.summary.textContent = "Execution complete";
+  } else if (event.type === "error") {
+    setFlowNode(flow.supervisor, "error", event.message, "Failed");
+    flow.summary.textContent = "Execution failed";
+    throw new Error(event.message || "The supervisor failed to respond.");
+  }
+  scrollToEnd();
+}
+
+async function consumeEventStream(response, onEvent) {
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let completed = false;
+
+  while (true) {
+    const { value, done } = await reader.read();
+    buffer += decoder.decode(value || new Uint8Array(), { stream: !done });
+    let boundary;
+    while ((boundary = buffer.indexOf("\n\n")) !== -1) {
+      const block = buffer.slice(0, boundary).replace(/\r/g, "");
+      buffer = buffer.slice(boundary + 2);
+      const dataLine = block.split("\n").find((line) => line.startsWith("data: "));
+      if (!dataLine) continue;
+      const event = JSON.parse(dataLine.slice(6));
+      onEvent(event);
+      if (event.type === "done") completed = true;
+    }
+    if (done) break;
+  }
+  if (!completed) throw new Error("The execution stream ended before a final answer arrived.");
+}
+
 // --- chat ---------------------------------------------------------------
 
 async function send(text) {
@@ -544,9 +704,11 @@ async function send(text) {
 
   addMessage("user", text);
   const thinking = addMessage("bot", "...");
+  const flow = createExecutionFlow();
+  log.insertBefore(flow.root, thinking);
 
   try {
-    const response = await fetch("/api/chat", {
+    const response = await fetch("/api/chat/stream", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ message: text, session_id: sessionId }),
@@ -557,13 +719,16 @@ async function send(text) {
       throw new Error(detail.detail || "HTTP " + response.status);
     }
 
-    const data = await response.json();
-    sessionId = data.session_id;
+    let data = null;
+    await consumeEventStream(response, (event) => {
+      applyExecutionEvent(flow, event);
+      if (event.type === "done") data = event;
+    });
     thinking.textContent = data.reply;
 
     const work = buildWorkPanel(data.plan, data.trace);
     if (work) {
-      log.insertBefore(work, thinking);
+      log.insertBefore(work, flow.root);
     }
     scrollToEnd();
 

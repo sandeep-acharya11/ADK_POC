@@ -30,6 +30,7 @@ from google.adk.tools.base_toolset import BaseToolset
 from app.registry import AgentRegistry, RegisteredAgent
 
 logger = logging.getLogger(__name__)
+PLAN_RECORDED_STATE_KEY = "temp:supervisor_plan_recorded"
 
 
 class A2AAgentToolset(BaseToolset):
@@ -50,6 +51,12 @@ class A2AAgentToolset(BaseToolset):
     async def get_tools(
         self, readonly_context: Optional[ReadonlyContext] = None
     ) -> list[BaseTool]:
+        if (
+            readonly_context is None
+            or not readonly_context.state.get(PLAN_RECORDED_STATE_KEY)
+        ):
+            return []
+
         version = self._registry.version
         if version != self._cached_version:
             self._rebuild()
