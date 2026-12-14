@@ -106,6 +106,9 @@ enforces two more rules learned from watching real turns go wrong:
 | **Delegation budget** | Past the budget it is told to answer with what it has — a capped honest answer beats an unbounded bill |
 
 See [app/supervisor_agent/guardrails.py](app/supervisor_agent/guardrails.py).
+Guardrail state is scoped to one invocation (`invocation_id`), so completed turns
+do not reuse cached answers or delegation counts. Repeated requests are matched
+after normalizing whitespace and letter case.
 `RunConfig(max_llm_calls=...)` sits underneath as a backstop for loops nobody
 anticipated.
 
@@ -370,9 +373,10 @@ other agent. `agentkit` is a convenience, not the interface.
 Pass `session_id` back on the next turn to keep context. `plan` is `null` only
 if the supervisor answered without delegating.
 
-`trace[].status` is `ok`, `error`, or `cached` (the guardrails returned an
-earlier answer instead of re-asking). Calls refused before anything was sent
-are not listed — nothing reached an agent.
+`trace[].status` is `ok`, `error`, `cached`, or `blocked`. `cached` means the
+guardrails returned an earlier answer instead of re-asking; `blocked` means no
+agent call was dispatched because the plan-first rule stopped it. Delegation
+budget refusals are reported as `error`.
 
 ### Registry endpoints
 
@@ -1010,6 +1014,7 @@ template is commented at the top of
 | Supervisor says no agent covers the goal | The roster is empty or the `description`s do not mention the capability in the user's words. Descriptions are the routing signal |
 | Replies cite an agent that was not called | Model quality. Use a stronger `OPENAI_MODEL` for the supervisor |
 | Turn hits `budget_exhausted` | Legitimately complex, or the model is churning. Check the trace; raise `MAX_DELEGATIONS_PER_TURN` only if the trace shows real progress |
+| `trace` shows `blocked` entries | The supervisor attempted delegation before calling `record_plan`; call it first, then retry the planned delegation |
 | `trace` shows `cached` entries | The guardrails returned an earlier answer instead of re-asking. Working as intended |
 | Supervisor passes an agent's internal parameters instead of a sentence | Should not happen — the tool description states the convention. If it does, the agent's tool docstrings may be unusually long; shorten the summary line |
 

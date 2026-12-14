@@ -24,7 +24,7 @@ from google.adk.agents.readonly_context import ReadonlyContext
 from google.adk.models.lite_llm import LiteLlm
 from google.adk.tools.tool_context import ToolContext
 
-from app.a2a_toolset import A2AAgentToolset
+from app.a2a_toolset import A2AAgentToolset, PLAN_RECORDED_STATE_KEY
 from app.config import settings
 from app.registry import AgentRegistry
 from app.supervisor_agent.guardrails import DelegationGuard
@@ -125,6 +125,7 @@ def build_supervisor(registry: AgentRegistry) -> Agent:
 
         plan = {"goal": goal.strip(), "steps": parsed}
         tool_context.state[PLAN_STATE_KEY] = plan
+        tool_context.state[PLAN_RECORDED_STATE_KEY] = True
 
         if unknown:
             # Not an error: the model still gets its plan recorded, but it is

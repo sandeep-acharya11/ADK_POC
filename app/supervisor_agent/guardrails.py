@@ -8,9 +8,9 @@ replaces the tool call with that dict.
 
 Three rules, each earned from watching a real turn misbehave:
 
-  * PLAN FIRST. A delegation before `record_plan` is refused once, with an
-    instruction to plan. This is what makes "chalk out a plan" a property of
-    the system rather than a hope about the prompt.
+    * PLAN FIRST. A delegation before `record_plan` is refused. This is what
+        makes "chalk out a plan" a property of the system rather than a hope about
+        the prompt.
   * DO NOT REPEAT YOURSELF. The same request to the same agent returns the
     first answer again, flagged, instead of paying for it twice. This alone
     ends the most common loop.
@@ -40,18 +40,9 @@ _INTERNAL_TOOLS = {PLANNING_TOOL, DISCOVERY_TOOL}
 # process; a turn's entry is only needed while that turn runs.
 _MAX_TRACKED_TURNS = 256
 
-# How many delegations may be refused for want of a plan before the guard
-# gives up and lets them through. A model that issues three calls in parallel
-# gets all three refused, plans, and retries - so this allows a couple of
-# rounds of that. Without a ceiling, a model that never plans would be blocked
-# forever, which is a worse failure than an unplanned answer.
-_MAX_PLAN_BLOCKS = 8
-
-
 @dataclass
 class _TurnState:
     planned: bool = False
-    plan_reminders: int = 0
     delegations: int = 0
     # (tool name, request text) -> the response we already got back
     answers: dict[tuple[str, str], Any] = field(default_factory=dict)
@@ -119,26 +110,19 @@ class DelegationGuard:
 
         # --- rule 1: plan before delegating ------------------------------
         if not state.planned:
-            state.plan_reminders += 1
-            if state.plan_reminders <= _MAX_PLAN_BLOCKS:
-                logger.info(
-                    "Blocked delegation to %r before a plan was recorded", tool.name
-                )
-                state.suppressed.add(key)
-                return {
-                    "status": "blocked",
-                    "error_message": (
-                        "You have not recorded a plan for this request yet, so "
-                        "nothing was sent. Call record_plan with the goal and "
-                        "the ordered steps first, then make this call again "
-                        "unchanged."
-                    ),
-                }
             logger.warning(
-                "Allowing delegation to %r without a plan after %d refusals",
-                tool.name,
-                state.plan_reminders,
+                "Blocked delegation to %r before a plan was recorded", tool.name
             )
+            state.suppressed.add(key)
+            return {
+                "status": "blocked",
+                "error_message": (
+                    "You have not recorded a plan for this request yet, so "
+                    "nothing was sent. Call record_plan with the goal and "
+                    "the ordered steps first, then make this call again "
+                    "unchanged."
+                ),
+            }
 
         # --- rule 2: do not ask the same thing twice ----------------------
         if key in state.answers:

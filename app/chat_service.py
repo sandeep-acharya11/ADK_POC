@@ -17,7 +17,7 @@ from __future__ import annotations
 import logging
 import uuid
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, AsyncIterator
 
 from google.adk.agents.run_config import RunConfig
 from google.adk.runners import Runner
@@ -99,19 +99,25 @@ def _request_text(args: dict[str, Any] | None) -> str:
 
 
 def _classify(response: Any) -> tuple[str, str, bool]:
-    """Return (status, display text, keep) for a tool's function response.
-
-    `keep` is False for a call the guardrails refused before it was sent.
-    Showing those as delegations would be a lie - nothing reached an agent -
-    and the model's corrected retry is in the trace right after them.
-    """
+    """Return (status, display text, keep) for a tool's function response."""
     if isinstance(response, dict):
         if response.get("error"):
             return "error", _shorten(response["error"]), True
 
         status = str(response.get("status", "")).lower()
         if status == "blocked":
-            return "skipped", "", False
+            reason = (
+                response.get("reason")
+                or response.get("error_message")
+                or response.get("message")
+                or response.get("detail")
+            )
+            return (
+                "blocked",
+                _shorten(reason)
+                or "Blocked by a guardrail before the agent was dispatched.",
+                True,
+            )
         if status == "already_answered":
             return "cached", _shorten(response.get("result")), True
         if status == "budget_exhausted":
@@ -168,11 +174,12 @@ class ChatService:
         )
         return created.id
 
-    async def send_message(
+    async def stream_message(
         self, *, user_id: str, session_id: str | None, message: str
-    ) -> ChatReply:
-        """Run one orchestrated turn and return the supervisor's final answer."""
+    ) -> AsyncIterator[dict[str, Any]]:
+        """Yield live execution events and the completed reply for one turn."""
         resolved_session_id = await self._ensure_session(user_id, session_id)
+        yield {"type": "session", "session_id": resolved_session_id}
 
         content = types.Content(role="user", parts=[types.Part(text=message)])
 
@@ -183,6 +190,7 @@ class ChatService:
         # have several calls to the same agent in flight at once.
         pending: dict[str, TraceStep] = {}
         plan: dict[str, Any] | None = None
+        plan_sent = False
 
         async for event in self._runner.run_async(
             user_id=user_id,
@@ -202,6 +210,13 @@ class ChatService:
                 trace.append(step)
                 if call.id:
                     pending[call.id] = step
+                if kind == "delegation":
+                    yield {
+                        "type": "agent.started",
+                        "call_id": call.id or "",
+                        "name": call.name,
+                        "request": step.request,
+                    }
 
             for response in event.get_function_responses() or []:
                 if response.name == "record_plan":
@@ -210,11 +225,21 @@ class ChatService:
                         recorded.get("plan"), dict
                     ):
                         plan = recorded["plan"]
+                        plan_sent = True
+                        yield {"type": "plan", "plan": plan}
                     continue
                 step = pending.pop(response.id or "", None)
                 if step is None:
                     continue
                 step.status, step.response, keep = _classify(response.response)
+                if step.kind == "delegation":
+                    yield {
+                        "type": "agent.completed",
+                        "call_id": response.id or "",
+                        "name": step.name,
+                        "status": step.status,
+                        "response": step.response,
+                    }
                 if not keep:
                     trace.remove(step)
 
@@ -224,24 +249,52 @@ class ChatService:
                         final_text_parts.append(part.text)
 
         # A call with no matching response means the turn ended mid-flight.
-        for step in pending.values():
+        for call_id, step in pending.items():
             step.status = "error"
             step.response = "No response was returned for this call."
+            if step.kind == "delegation":
+                yield {
+                    "type": "agent.completed",
+                    "call_id": call_id,
+                    "name": step.name,
+                    "status": step.status,
+                    "response": step.response,
+                }
 
         if plan is None:
             plan = await self._plan_from_state(user_id, resolved_session_id)
+        if plan is not None and not plan_sent:
+            yield {"type": "plan", "plan": plan}
 
         text = "".join(final_text_parts).strip()
         if not text:
             text = "(The supervisor returned no text for that turn.)"
 
-        return ChatReply(
-            session_id=resolved_session_id,
-            text=text,
-            tool_calls=tool_calls,
-            plan=plan,
-            trace=trace,
-        )
+        yield {
+            "type": "done",
+            "session_id": resolved_session_id,
+            "reply": text,
+            "tool_calls": tool_calls,
+            "plan": plan,
+            "trace": [vars(step).copy() for step in trace],
+        }
+
+    async def send_message(
+        self, *, user_id: str, session_id: str | None, message: str
+    ) -> ChatReply:
+        """Run one orchestrated turn and return the supervisor's final answer."""
+        async for event in self.stream_message(
+            user_id=user_id, session_id=session_id, message=message
+        ):
+            if event["type"] == "done":
+                return ChatReply(
+                    session_id=event["session_id"],
+                    text=event["reply"],
+                    tool_calls=event["tool_calls"],
+                    plan=event["plan"],
+                    trace=[TraceStep(**step) for step in event["trace"]],
+                )
+        raise RuntimeError("The supervisor stream ended without a final reply.")
 
     async def _plan_from_state(
         self, user_id: str, session_id: str

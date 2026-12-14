@@ -20,6 +20,7 @@ endpoint with curl, with scripts/register_agent.ps1, or from the UI.
 from __future__ import annotations
 
 import logging
+import json
 import os
 import secrets
 from contextlib import asynccontextmanager
@@ -29,7 +30,7 @@ from typing import Any
 import uvicorn
 from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -238,6 +239,33 @@ async def chat(request: ChatRequest) -> ChatResponse:
         tool_calls=reply.tool_calls,
         plan=Plan(**reply.plan) if reply.plan else None,
         trace=[TraceStepModel(**vars(step)) for step in reply.trace],
+    )
+
+
+@app.post("/api/chat/stream", include_in_schema=False)
+async def chat_stream(request: ChatRequest) -> StreamingResponse:
+    service = _service()
+
+    async def events():
+        try:
+            async for event in service.stream_message(
+                user_id=request.user_id,
+                session_id=request.session_id,
+                message=request.message,
+            ):
+                payload = json.dumps(event, ensure_ascii=True, separators=(",", ":"))
+                yield f"event: {event['type']}\ndata: {payload}\n\n"
+        except Exception:
+            logger.exception("Supervisor streaming turn failed")
+            payload = json.dumps(
+                {"type": "error", "message": "The supervisor failed to respond."}
+            )
+            yield f"event: error\ndata: {payload}\n\n"
+
+    return StreamingResponse(
+        events(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
 
 
