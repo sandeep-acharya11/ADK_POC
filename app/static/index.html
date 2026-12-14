@@ -21,6 +21,8 @@
     --chip: #eef1f6;
     --surface-raised: #ffffff;
     --soft-accent: #edf2ff;
+    --running-blue: #087cf0;
+    --running-fill: #e7f3ff;
     --shadow: 0 18px 55px rgba(24, 35, 58, .12);
   }
   :root[data-theme="dark"] {
@@ -39,6 +41,8 @@
     --chip: #2a3545;
     --surface-raised: #1d2532;
     --soft-accent: #222f4d;
+    --running-blue: #45b4ff;
+    --running-fill: #132d45;
     --shadow: 0 18px 55px rgba(0, 0, 0, .35);
   }
   * { box-sizing: border-box; }
@@ -237,7 +241,7 @@
     background: var(--panel);
     transition: border-color .2s ease, background .2s ease, box-shadow .2s ease;
   }
-  .flow-node.running { border-color: var(--accent); background: var(--soft-accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 12%, transparent); }
+  .flow-node.running { border-color: var(--running-blue); background: var(--running-fill); box-shadow: 0 0 0 2px color-mix(in srgb, var(--running-blue) 28%, transparent), 0 0 15px color-mix(in srgb, var(--running-blue) 40%, transparent); }
   .flow-node.ok { border-color: color-mix(in srgb, var(--ok) 55%, var(--border)); }
   .flow-node.error { border-color: var(--danger); }
   .flow-node.blocked { border-color: var(--warn); border-style: dashed; }
@@ -246,7 +250,7 @@
   .flow-node .flow-name { margin-top: 3px; font-size: 12px; font-weight: 650; overflow-wrap: anywhere; }
   .flow-node .flow-action { margin-top: 5px; color: var(--muted); font-size: 11px; line-height: 1.4; overflow-wrap: anywhere; }
   .flow-node .flow-state { margin-top: 7px; color: var(--muted); font-size: 10px; font-weight: 600; }
-  .flow-node.running .flow-state { color: var(--accent); }
+  .flow-node.running .flow-state { color: var(--running-blue); }
   .flow-node.ok .flow-state { color: var(--ok); }
   .flow-node.error .flow-state { color: var(--danger); }
   .flow-node.blocked .flow-state { color: var(--warn); }
