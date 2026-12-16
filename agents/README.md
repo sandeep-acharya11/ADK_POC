@@ -102,6 +102,22 @@ supervisor routes the wrong work to you, or none at all.
 The "does not" half of a description does real work. `"Does not issue, edit or
 pay invoices"` is what stops the supervisor sending you "pay INV-2026-0042".
 
+### Using a custom agent card
+
+By default, `agentkit` builds the card from `root_agent`. To supply a prebuilt
+JSON card, place it next to `agent.py` and define module-level settings:
+
+```python
+from agentkit import AgentSettings
+
+settings = AgentSettings(agent_card="agent-card.json")
+```
+
+When launched with `python -m agentkit`, the relative path is resolved from the
+agent module's directory. The card URL serves the supplied JSON as-is, including
+custom fields; standard A2A tags belong in each skill's `tags` array. Set the
+`supportedInterfaces` URL to the address callers use to reach this deployment.
+
 ### Your agent has no memory
 
 Each delegation is a fresh task. You get one self-contained request and never

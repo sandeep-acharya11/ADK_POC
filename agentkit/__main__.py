@@ -10,9 +10,12 @@ from __future__ import annotations
 import importlib
 import os
 import sys
+from dataclasses import replace
+from pathlib import Path
 
 from google.adk.agents import BaseAgent
 
+from agentkit.config import AgentSettings
 from agentkit.server import serve
 
 DEFAULT_AGENT_MODULE = "agent.agent"
@@ -47,7 +50,26 @@ def main() -> int:
         )
         return 2
 
-    serve(agent)
+    agent_settings = getattr(module, "settings", None)
+    if agent_settings is not None:
+        if not isinstance(agent_settings, AgentSettings):
+            print(
+                f"agentkit: {module_name}.settings must be an AgentSettings "
+                f"instance, not {type(agent_settings).__name__}.",
+                file=sys.stderr,
+            )
+            return 2
+
+        if agent_settings.agent_card:
+            card_path = Path(agent_settings.agent_card)
+            module_path = getattr(module, "__file__", None)
+            if not card_path.is_absolute() and module_path:
+                agent_settings = replace(
+                    agent_settings,
+                    agent_card=str(Path(module_path).resolve().parent / card_path),
+                )
+
+    serve(agent, agent_settings)
     return 0
 
 

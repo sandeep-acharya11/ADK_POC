@@ -74,6 +74,7 @@ class AgentSettings:
     register_required: bool = field(
         default_factory=lambda: _env_bool("REGISTER_REQUIRED", False)
     )
+    agent_card: str | None = None
 
     def resolved_public_url(self) -> str:
         """The externally reachable base URL, falling back to the bind address."""

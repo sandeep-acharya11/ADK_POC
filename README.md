@@ -211,7 +211,8 @@ Useful variants:
 
 ### 4.3 Try it
 
-Open <http://localhost:8080>. The right-hand panel is the live roster. Ask
+Open <http://localhost:8080>. Select **Agents** in the left navigation to view
+the live roster and open an agent's card details. Ask
 something that needs two specialists:
 
 > I fly Mumbai to London Heathrow leaving at 02:15. When do I land, London time?

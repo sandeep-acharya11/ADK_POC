@@ -1,0 +1,68 @@
+{
+  "name": "time agent",
+  "customTag": ["time zone conversion", "current time", "date and time", "time math", "time zone lookup"],
+  "description": "Authoritative source for the current date and time anywhere in the world, for converting a time between timezones, for adding a duration to a time, and for resolving a city or country to its IANA timezone name.",
+  "supportedInterfaces": [
+    {
+      "url": "http://127.0.0.1:8082",
+      "protocolBinding": "JSONRPC",
+      "protocolVersion": "1.0"
+    }
+  ],
+  "version": "0.0.1",
+  "capabilities": {
+    "streaming": true
+  },
+  "defaultInputModes": [
+    "text/plain"
+  ],
+  "defaultOutputModes": [
+    "text/plain"
+  ],
+  "skills": [
+    {
+      "id": "time_agent",
+      "name": "model",
+      "description": "Authoritative source for the current date and time anywhere in the world, for converting a time between timezones, for adding a duration to a time, and for resolving a city or country to its IANA timezone name.",
+      "tags": [
+        "llm"
+      ]
+    },
+    {
+      "id": "time_agent-get_current_time",
+      "name": "get_current_time",
+      "description": "Return the current date and time in the given IANA timezone.\n\nArgs:\n    timezone: IANA timezone name, e.g. \"UTC\", \"Europe/London\",\n        \"Asia/Kolkata\", \"America/New_York\". Defaults to \"UTC\".\n\nReturns:\n    A dict with \"status\" (\"ok\" or \"error\"). On success it also has\n    \"timezone\", \"iso_datetime\", \"utc_offset\" and a human readable\n    \"formatted\" string. On error it has \"error_message\".",
+      "tags": [
+        "llm",
+        "tools"
+      ]
+    },
+    {
+      "id": "time_agent-convert_time",
+      "name": "convert_time",
+      "description": "Convert a wall-clock time from one IANA timezone to another.\n\nArgs:\n    iso_datetime: The time to convert. Either a full ISO-8601 datetime,\n        e.g. \"2026-03-14T09:30:00\", or a bare time of day, e.g. \"09:30\"\n        or \"14:00:00\". A bare time is taken to mean today's date in\n        from_timezone. Any UTC offset in the string is ignored in favour\n        of from_timezone.\n    from_timezone: IANA timezone the time is given in, e.g. \"Asia/Kolkata\".\n    to_timezone: IANA timezone to convert to, e.g. \"America/New_York\".\n\nReturns:\n    A dict with \"status\". On success it also has \"source\", \"target\",\n    \"formatted\", \"day_offset\" (-1, 0 or +1, telling you whether the\n    converted time falls on the previous or next calendar day) and\n    \"assumed_date\" (true when the date was not supplied). On error it has\n    \"error_message\".",
+      "tags": [
+        "llm",
+        "tools"
+      ]
+    },
+    {
+      "id": "time_agent-add_duration",
+      "name": "add_duration",
+      "description": "Add a duration to a time and return the result in the same timezone.\n\nUse this for \"departs at X and takes N hours\" questions, so the arithmetic\nis done exactly rather than in your head.\n\nArgs:\n    iso_datetime: Starting time, as a full ISO-8601 datetime or a bare time\n        of day. A bare time means today's date in `timezone`.\n    timezone: IANA timezone the starting time is in, e.g. \"Asia/Kolkata\".\n    hours: Hours to add. May be fractional, e.g. 9.5. Negative subtracts.\n    minutes: Minutes to add, on top of hours. Negative subtracts.\n\nReturns:\n    A dict with \"status\". On success it also has \"start\", \"result\",\n    \"formatted\", \"day_offset\" and \"assumed_date\". On error it has\n    \"error_message\".",
+      "tags": [
+        "llm",
+        "tools"
+      ]
+    },
+    {
+      "id": "time_agent-find_timezones",
+      "name": "find_timezones",
+      "description": "Find IANA timezone names matching a city, region or country fragment.\n\nUse this when the user names a place rather than a timezone, so you can\npass a valid IANA name to the other tools.\n\nArgs:\n    query: Part of a place name, e.g. \"kolkata\", \"london\", \"pacific\".\n\nReturns:\n    A dict with \"status\", \"query\" and up to 20 \"matches\".",
+      "tags": [
+        "llm",
+        "tools"
+      ]
+    }
+  ]
+}
