@@ -1,6 +1,7 @@
 {
-  "name": "time agent",
+  "name": "Time Agent",
   "customTag": ["time zone conversion", "current time", "date and time", "time math", "time zone lookup"],
+  "owners": ["Sandeep Acharya"],
   "description": "Authoritative source for the current date and time anywhere in the world, for converting a time between timezones, for adding a duration to a time, and for resolving a city or country to its IANA timezone name.",
   "supportedInterfaces": [
     {
@@ -9,7 +10,7 @@
       "protocolVersion": "1.0"
     }
   ],
-  "version": "0.0.1",
+  "version": "0.0.2",
   "capabilities": {
     "streaming": true
   },

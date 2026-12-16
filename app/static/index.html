@@ -114,7 +114,7 @@
   .onboard .note { font-size: 11px; color: var(--muted); line-height: 1.45; }
   .onboard .note.bad { color: var(--danger); }
   .onboard .note.good { color: var(--ok); }
-  #agent-dialog { width: min(620px, calc(100vw - 32px)); max-height: min(80dvh, 760px); padding: 0; border: 1px solid var(--border); border-radius: 12px; background: var(--panel); color: var(--text); box-shadow: var(--shadow); }
+  #agent-dialog { width: min(960px, calc(100vw - 32px)); max-height: min(80dvh, 760px); padding: 0; border: 1px solid var(--border); border-radius: 12px; background: var(--panel); color: var(--text); box-shadow: var(--shadow); }
   #agent-dialog::backdrop { background: rgba(8, 13, 22, .48); }
   #agent-dialog > header { position: sticky; top: 0; z-index: 1; }
   #agent-detail { overflow-y: auto; max-height: calc(80dvh - 72px); padding: 18px 20px 22px; }
@@ -125,11 +125,19 @@
   .detail-grid dd { min-width: 0; margin: 0; overflow-wrap: anywhere; }
   .detail-skills { border-top: 1px solid var(--border); padding-top: 15px; }
   .detail-skills h2 { margin: 0 0 10px; font-size: 13px; }
-  .detail-skill { padding: 10px 0; border-top: 1px solid var(--border); }
-  .detail-skill strong { font-size: 12px; }
-  .detail-skill p { margin: 5px 0; color: var(--muted); font-size: 12px; line-height: 1.5; white-space: pre-wrap; }
-  .detail-skill .skill-meta { color: var(--muted); font-size: 11px; }
-  .detail-custom-fields { border-top: 1px solid var(--border); padding-top: 15px; }
+  .skill-table-wrap { width: 100%; overflow-x: auto; }
+  .skill-table { width: 100%; min-width: 560px; border-collapse: collapse; table-layout: fixed; font-size: 12px; }
+  .skill-table th,
+  .skill-table td { border: 1px solid var(--border); padding: 9px 10px; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+  .skill-table th { background: var(--chip); color: var(--text); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+  .skill-table th:nth-child(1) { width: 18%; }
+  .skill-table th:nth-child(2) { width: 35%; }
+  .skill-table th:nth-child(3) { width: 24%; }
+  .skill-table th:nth-child(4) { width: 23%; }
+  .skill-table td { color: var(--muted); line-height: 1.45; white-space: pre-wrap; }
+  .skill-table td.skill-name { color: var(--text); font-weight: 650; }
+  .skill-table .skill-meta { display: block; margin-top: 7px; color: var(--muted); font-size: 11px; }
+  .detail-custom-fields { border-top: 1px solid var(--border); padding: 15px 0 15px 0; }
   .detail-custom-fields h2 { margin: 0 0 10px; font-size: 13px; }
   .detail-custom-fields .detail-grid { margin-bottom: 0; }
   .custom-tags { display: flex; flex-wrap: wrap; gap: 5px; }
@@ -521,6 +529,52 @@ function el(tag, className, text) {
   return node;
 }
 
+const CUSTOM_FIELD_LABELS = {
+  customTag: "Custom Tags",
+  customTags: "Custom Tags",
+  owners: "Owners",
+};
+
+function getCustomFieldLabel(key) {
+  return Object.prototype.hasOwnProperty.call(CUSTOM_FIELD_LABELS, key)
+    ? CUSTOM_FIELD_LABELS[key]
+    : key;
+}
+
+function parseSkillDescription(description) {
+  const text = (description || "").replace(/\r\n/g, "\n").trim();
+  if (!text) return { description: "", args: "", returns: "" };
+
+  const headingRegex = /(?:^|\n)\s*(Args|Arguments|Parameters|Returns?|Examples?):\s*(?=\n|$)/gi;
+  const headings = Array.from(text.matchAll(headingRegex));
+  if (!headings.length) return { description: text, args: "", returns: "" };
+
+  const sections = {};
+  const firstHeading = headings[0];
+  const summary = text.slice(0, firstHeading.index).trim();
+
+  for (let i = 0; i < headings.length; i++) {
+    const heading = headings[i];
+    const name = heading[1].toLowerCase();
+    const start = heading.index + heading[0].length;
+    const end = i + 1 < headings.length ? headings[i + 1].index : text.length;
+    let value = text.slice(start, end).trim();
+    value = value.replace(/^\n/, "").trim();
+
+    if (name === "args" || name === "arguments" || name === "parameters") {
+      sections.args = sections.args ? sections.args + "\n" + value : value;
+    } else if (name === "returns" || name === "return") {
+      sections.returns = sections.returns ? sections.returns + "\n" + value : value;
+    }
+  }
+
+  return {
+    description: summary,
+    args: sections.args || "",
+    returns: sections.returns || "",
+  };
+}
+
 function scrollToEnd() {
   log.scrollTop = log.scrollHeight;
 }
@@ -882,7 +936,7 @@ function showAgentDetails(agent) {
     const fields = document.createElement("dl");
     fields.className = "detail-grid";
     for (const [key, value] of customEntries) {
-      fields.appendChild(el("dt", null, key));
+      fields.appendChild(el("dt", null, getCustomFieldLabel(key)));
       const valueElement = el("dd", "custom-value");
       const tagValues = Array.isArray(value) ? value : [value];
       if (
@@ -911,14 +965,36 @@ function showAgentDetails(agent) {
   if (skills.length) {
     const section = el("section", "detail-skills");
     section.appendChild(el("h2", null, "Skills"));
-    for (const skill of skills) {
-      const item = el("article", "detail-skill");
-      item.appendChild(el("strong", null, skill.name || "Unnamed skill"));
-      if (skill.description) item.appendChild(el("p", null, skill.description));
-      const details = [...(skill.tags || []), ...(skill.examples || []).map((example) => "Example: " + example)];
-      if (details.length) item.appendChild(el("div", "skill-meta", details.join(" · ")));
-      section.appendChild(item);
+
+    const tableWrap = el("div", "skill-table-wrap");
+    const table = document.createElement("table");
+    table.className = "skill-table";
+    const thead = document.createElement("thead");
+    const headerRow = document.createElement("tr");
+    for (const heading of ["Name", "Description", "Args", "Returns"]) {
+      headerRow.appendChild(el("th", null, heading));
     }
+    thead.appendChild(headerRow);
+    table.appendChild(thead);
+
+    const tbody = document.createElement("tbody");
+    for (const skill of skills) {
+      const row = document.createElement("tr");
+      row.appendChild(el("td", "skill-name", skill.name || "Unnamed skill"));
+
+      const parsed = parseSkillDescription(skill.description);
+      const descriptionCell = el("td", null, parsed.description);
+      const details = [...(skill.tags || []), ...(skill.examples || []).map((example) => "Example: " + example)];
+      if (details.length) descriptionCell.appendChild(el("span", "skill-meta", details.join(" · ")));
+      row.appendChild(descriptionCell);
+
+      row.appendChild(el("td", null, parsed.args || "-"));
+      row.appendChild(el("td", null, parsed.returns || "-"));
+      tbody.appendChild(row);
+    }
+    table.appendChild(tbody);
+    tableWrap.appendChild(table);
+    section.appendChild(tableWrap);
     agentDetail.appendChild(section);
   }
 
