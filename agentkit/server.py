@@ -1,8 +1,8 @@
 """Serve an ADK agent as a containerised A2A service.
 
 An agent author writes `agent.py` with a `root_agent`, and `agentkit` does the
-rest: exposes it over A2A, publishes its agent card, adds health probes and
-announces it to the supervisor.
+rest: exposes it over A2A, publishes its agent card and configured drift
+profile, adds health probes and announces it to the supervisor.
 
 What `to_a2a` gives us is the A2A protocol surface itself - the JSON-RPC route
 and `/.well-known/agent-card.json`, with the card built by reflecting over the
@@ -14,9 +14,11 @@ the supervisor reads it to decide what this agent is for, so an agent's
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import os
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import AsyncIterator
 
 from google.adk.a2a.utils.agent_to_a2a import to_a2a
@@ -49,9 +51,19 @@ def build_model(settings: AgentSettings | None = None) -> LiteLlm:
 
 
 def build_app(agent: Agent, settings: AgentSettings | None = None) -> Starlette:
-    """Wrap an ADK agent in an A2A Starlette app with health and registration."""
+    """Wrap an ADK agent with A2A, health, profile and registration routes."""
     cfg = settings or default_settings
     protocol, host, port = cfg.card_url_parts()
+    custom_card: object | None = None
+    if cfg.agent_card:
+        with Path(cfg.agent_card).open(encoding="utf-8") as card_file:
+            custom_card = json.load(card_file)
+    drift_evaluation: object | None = None
+    if cfg.drift_evaluation_file:
+        with Path(cfg.drift_evaluation_file).open(encoding="utf-8") as profile_file:
+            drift_evaluation = json.load(profile_file)
+        if not isinstance(drift_evaluation, dict):
+            raise ValueError("The drift evaluation profile must contain a JSON object.")
 
     @asynccontextmanager
     async def lifespan(_: Starlette) -> AsyncIterator[None]:
@@ -95,12 +107,43 @@ def build_app(agent: Agent, settings: AgentSettings | None = None) -> Starlette:
             status_code=200 if ready else 503,
         )
 
-    app = to_a2a(agent, host=host, port=port, protocol=protocol, lifespan=lifespan)
+    async def custom_agent_card(_: Request) -> JSONResponse:
+        return JSONResponse(custom_card)
+
+    async def drift_evaluation_profile(_: Request) -> JSONResponse:
+        return JSONResponse(drift_evaluation)
+
+    app = to_a2a(
+        agent,
+        host=host,
+        port=port,
+        protocol=protocol,
+        lifespan=lifespan,
+        agent_card=cfg.agent_card,
+    )
 
     # to_a2a attaches its own routes during startup by extending app.routes,
     # so these are matched first and nothing shadows them.
     app.routes.insert(0, Route("/healthz", healthz, methods=["GET"]))
     app.routes.insert(1, Route("/readyz", readyz, methods=["GET"]))
+    if custom_card is not None:
+        app.routes.insert(
+            2,
+            Route(
+                "/.well-known/agent-card.json",
+                custom_agent_card,
+                methods=["GET"],
+            ),
+        )
+    if drift_evaluation is not None:
+        app.routes.insert(
+            2,
+            Route(
+                "/.well-known/drift-evaluation.json",
+                drift_evaluation_profile,
+                methods=["GET"],
+            ),
+        )
     return app
 
 

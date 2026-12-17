@@ -1,9 +1,10 @@
-"""agentkit - everything an onboarded agent needs, so it needs nothing else.
+"""agentkit - the shared runtime for onboarded agents.
 
-Writing an agent for this system is one file:
+An agent defines its behavior and evaluation profile:
 
     from google.adk.agents import Agent
-    from agentkit import build_model, serve
+    from pathlib import Path
+    from agentkit import AgentSettings, build_model, serve
 
     def my_tool(x: str) -> dict:
         \"\"\"What this does, written for the model to read.\"\"\"
@@ -17,11 +18,18 @@ Writing an agent for this system is one file:
         tools=[my_tool],
     )
 
+    settings = AgentSettings(
+        drift_evaluation_file=str(
+            Path(__file__).with_name("drift-evaluation.json")
+        )
+    )
+
     if __name__ == "__main__":
-        serve(root_agent)
+        serve(root_agent, settings)
 
 `serve` exposes the agent over A2A, publishes its agent card, adds /healthz and
-/readyz, and registers the agent with the supervisor named in SUPERVISOR_URL.
+/readyz, publishes the configured drift profile, and registers with the
+supervisor named in SUPERVISOR_URL.
 """
 
 from agentkit.config import AgentSettings, settings

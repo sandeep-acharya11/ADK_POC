@@ -8,11 +8,12 @@ supervisor gained it back by discovering it, not by importing it.
 from __future__ import annotations
 
 import datetime
+from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError, available_timezones
 
 from google.adk.agents import Agent
 
-from agentkit import build_model, serve
+from agentkit import build_model, serve, AgentSettings
 
 
 def get_current_time(timezone: str = "UTC") -> dict:
@@ -229,6 +230,12 @@ root_agent = Agent(
     tools=[get_current_time, convert_time, add_duration, find_timezones],
 )
 
+settings = AgentSettings(
+    agent_card=str(Path(__file__).resolve().with_name("agent-card.json")),
+    drift_evaluation_file=str(
+        Path(__file__).resolve().with_name("drift-evaluation.json")
+    ),
+)
 
 if __name__ == "__main__":
-    serve(root_agent)
+    serve(root_agent, settings)

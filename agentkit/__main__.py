@@ -10,9 +10,12 @@ from __future__ import annotations
 import importlib
 import os
 import sys
+from dataclasses import replace
+from pathlib import Path
 
 from google.adk.agents import BaseAgent
 
+from agentkit.config import AgentSettings
 from agentkit.server import serve
 
 DEFAULT_AGENT_MODULE = "agent.agent"
@@ -47,7 +50,28 @@ def main() -> int:
         )
         return 2
 
-    serve(agent)
+    agent_settings = getattr(module, "settings", None)
+    if agent_settings is not None:
+        if not isinstance(agent_settings, AgentSettings):
+            print(
+                f"agentkit: {module_name}.settings must be an AgentSettings "
+                f"instance, not {type(agent_settings).__name__}.",
+                file=sys.stderr,
+            )
+            return 2
+
+        module_path = getattr(module, "__file__", None)
+        if module_path:
+            module_dir = Path(module_path).resolve().parent
+            relative_paths: dict[str, str] = {}
+            for setting_name in ("agent_card", "drift_evaluation_file"):
+                configured_path = getattr(agent_settings, setting_name)
+                if configured_path and not Path(configured_path).is_absolute():
+                    relative_paths[setting_name] = str(module_dir / configured_path)
+            if relative_paths:
+                agent_settings = replace(agent_settings, **relative_paths)
+
+    serve(agent, agent_settings)
     return 0
 
 

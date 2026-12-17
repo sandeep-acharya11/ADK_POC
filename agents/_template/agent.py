@@ -1,7 +1,8 @@
 """__AGENT_TITLE__ - one line on what this agent is for.
 
-This is the only file you have to write. `agentkit` turns `root_agent` below
-into a containerised A2A service that registers itself with the supervisor.
+Edit this file and drift-evaluation.json. `agentkit` turns `root_agent` below
+into a containerised A2A service that registers itself with the supervisor and
+serves its behavioral evaluation profile.
 
 Three things decide whether the supervisor uses your agent well, and all three
 are read by a language model, not by a human:
@@ -17,14 +18,16 @@ Run it with everything else:   .\\scripts\\run_local.ps1
 Build and ship it:             .\\scripts\\build_agent.ps1 -Name __AGENT_DIR__
                                .\\scripts\\deploy_agent.ps1 -Name __AGENT_DIR__
 
-See agents/README.md for what the supervisor reads and why it matters.
+See agents/README.md for the profile format and onboarding contract.
 """
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from google.adk.agents import Agent
 
-from agentkit import build_model, serve
+from agentkit import AgentSettings, build_model, serve
 
 
 # ---------------------------------------------------------------------------
@@ -82,6 +85,11 @@ root_agent = Agent(
     tools=[example_tool],
 )
 
+settings = AgentSettings(
+    drift_evaluation_file=str(
+        Path(__file__).resolve().with_name("drift-evaluation.json")
+    )
+)
 
 if __name__ == "__main__":
-    serve(root_agent)
+    serve(root_agent, settings)

@@ -61,7 +61,7 @@
     height: 100dvh;
     min-height: 0;
     display: grid;
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: 210px minmax(0, 1fr);
     background: var(--panel);
     border-left: 1px solid var(--border);
     border-right: 1px solid var(--border);
@@ -69,20 +69,104 @@
     box-shadow: var(--shadow);
     position: relative;
   }
-  .app.agents-open { grid-template-columns: minmax(0, 1fr) 340px; }
-  .app:not(.agents-open) aside { display: none; }
-  .app.agents-open aside { display: flex; }
-  .agents-close { padding: 5px 10px; font-size: 18px; line-height: 1; }
-  @media (max-width: 880px) {
-    .app.agents-open { grid-template-columns: minmax(0, 1fr); }
-    .app.agents-open aside {
-      position: absolute;
-      inset: 0 0 0 auto;
-      width: min(340px, 88vw);
-      box-shadow: var(--shadow);
-      z-index: 2;
-    }
+  .side-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 16px 12px;
+    border-right: 1px solid var(--border);
+    background: var(--bg);
   }
+  .nav-brand { display: flex; align-items: center; gap: 10px; padding: 2px 8px 18px; font-weight: 700; }
+  .nav-brand .brand-mark { width: 34px; height: 34px; border-radius: 9px; }
+  .nav-button { display: flex; align-items: center; gap: 11px; width: 100%; text-align: left; border-color: transparent; background: transparent; }
+  .nav-button[aria-current="page"] { border-color: var(--border); background: var(--panel); color: var(--accent); font-weight: 650; }
+  .nav-icon { width: 20px; text-align: center; font-size: 17px; }
+  .agents-page { display: none; flex-direction: column; min-width: 0; min-height: 0; background: var(--bg); }
+  .app.show-agents main { display: none; }
+  .app.show-agents .agents-page { display: flex; }
+  .agents-page > header { background: var(--panel); }
+  .roster { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 20px; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); align-content: start; gap: 12px; }
+  .agent {
+    min-width: 0;
+    min-height: 126px;
+    padding: 14px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background: var(--panel);
+    text-align: left;
+    transition: border-color .16s ease, transform .16s ease;
+  }
+  .agent:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); transform: translateY(-1px); }
+  .agent .name { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; font-weight: 600; display: flex; align-items: center; gap: 7px; overflow-wrap: anywhere; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+  .dot.live { background: var(--ok); }
+  .dot.unreachable { background: var(--danger); }
+  .agent .desc { font-size: 12px; color: var(--muted); margin-top: 9px; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .agent .skills { font-size: 11px; color: var(--muted); margin-top: 9px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .agent .err { font-size: 11px; color: var(--danger); margin-top: 5px; }
+  .roster .none { grid-column: 1 / -1; color: var(--muted); font-size: 12.5px; line-height: 1.6; padding: 4px; }
+  .roster .none code { display: block; max-width: 440px; margin-top: 8px; background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 7px; font-size: 11px; white-space: pre-wrap; word-break: break-all; }
+  .onboard { border-top: 1px solid var(--border); padding: 12px 20px; background: var(--panel); display: flex; flex-direction: column; gap: 7px; }
+  .onboard label { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; }
+  .onboard .row { display: flex; gap: 6px; }
+  .onboard input { flex: 1; min-width: 0; font: inherit; font-size: 12.5px; padding: 8px; border-radius: 7px; border: 1px solid var(--border); background: var(--bg); color: var(--text); }
+  .onboard .note { font-size: 11px; color: var(--muted); line-height: 1.45; }
+  .onboard .note.bad { color: var(--danger); }
+  .onboard .note.good { color: var(--ok); }
+  #agent-dialog { width: min(960px, calc(100vw - 32px)); max-height: min(80dvh, 760px); padding: 0; border: 1px solid var(--border); border-radius: 12px; background: var(--panel); color: var(--text); box-shadow: var(--shadow); }
+  #agent-dialog::backdrop { background: rgba(8, 13, 22, .48); }
+  #agent-dialog > header { position: sticky; top: 0; z-index: 1; }
+  #agent-detail { overflow-y: auto; max-height: calc(80dvh - 72px); padding: 18px 20px 22px; }
+  .detail-description { margin: 0 0 18px; line-height: 1.6; white-space: pre-wrap; }
+  .detail-error { color: var(--danger); font-size: 12px; line-height: 1.5; }
+  .detail-drift { border-top: 1px solid var(--border); padding: 15px 0; }
+  .detail-drift h2 { margin: 0 0 8px; font-size: 13px; }
+  .drift-summary { display: flex; align-items: center; gap: 12px; margin: 10px 0 6px; }
+  .drift-scale { flex: 1; height: 9px; overflow: hidden; border-radius: 999px; background: var(--chip); }
+  .drift-scale > span { display: block; height: 100%; background: var(--warn); }
+  .drift-note, .drift-cases { color: var(--muted); font-size: 11px; line-height: 1.5; }
+  .drift-cases { margin: 8px 0 0; padding-left: 18px; }
+  .drift-cases .failed { color: var(--danger); }
+  .detail-drift button { margin-top: 10px; }
+  .detail-drift button.is-evaluating {
+    animation: drift-evaluation-glow 1.2s ease-in-out infinite;
+    opacity: 1;
+    cursor: progress;
+  }
+  @keyframes drift-evaluation-glow {
+    0%, 100% { border-color: var(--running-blue); box-shadow: 0 0 0 1px var(--running-blue), 0 0 4px var(--running-blue); }
+    50% { border-color: var(--running-blue); box-shadow: 0 0 0 2px var(--running-blue), 0 0 14px 4px var(--running-blue); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .detail-drift button.is-evaluating { animation: none; border-color: var(--running-blue); box-shadow: 0 0 0 2px var(--running-blue), 0 0 10px var(--running-blue); }
+  }
+  .detail-grid { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 9px 14px; margin: 0 0 20px; font-size: 12px; }
+  .detail-grid dt { color: var(--muted); }
+  .detail-grid dd { min-width: 0; margin: 0; overflow-wrap: anywhere; }
+  .detail-skills { border-top: 1px solid var(--border); padding-top: 15px; }
+  .detail-skills h2 { margin: 0 0 10px; font-size: 13px; }
+  .skill-table-wrap { width: 100%; overflow-x: auto; }
+  .skill-table { width: 100%; min-width: 560px; border-collapse: collapse; table-layout: fixed; font-size: 12px; }
+  .skill-table th,
+  .skill-table td { border: 1px solid var(--border); padding: 9px 10px; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+  .skill-table th { background: var(--chip); color: var(--text); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+  .skill-table th:nth-child(1) { width: 18%; }
+  .skill-table th:nth-child(2) { width: 35%; }
+  .skill-table th:nth-child(3) { width: 24%; }
+  .skill-table th:nth-child(4) { width: 23%; }
+  .skill-table td { color: var(--muted); line-height: 1.45; white-space: pre-wrap; }
+  .skill-table td.skill-name { color: var(--text); font-weight: 650; }
+  .skill-table .skill-meta { display: block; margin-top: 7px; color: var(--muted); font-size: 11px; }
+  .detail-custom-fields { border-top: 1px solid var(--border); padding: 15px 0 15px 0; }
+  .detail-custom-fields h2 { margin: 0 0 10px; font-size: 13px; }
+  .detail-custom-fields .detail-grid { margin-bottom: 0; }
+  .custom-tags { display: flex; flex-wrap: wrap; gap: 5px; }
+  .custom-tags .custom-tag { border: 1px solid color-mix(in srgb, var(--tag-color) 35%, transparent); background: color-mix(in srgb, var(--tag-color) 12%, var(--panel)); color: var(--tag-color); border-radius: 999px; padding: 2px 8px; font-size: 11px; }
+  .custom-tags .custom-tag:nth-child(4n + 1) { --tag-color: var(--accent); }
+  .custom-tags .custom-tag:nth-child(4n + 2) { --tag-color: var(--ok); }
+  .custom-tags .custom-tag:nth-child(4n + 3) { --tag-color: var(--warn); }
+  .custom-tags .custom-tag:nth-child(4n) { --tag-color: var(--danger); }
 
   /* ---- main column ---- */
   main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
@@ -275,79 +359,20 @@
   }
   textarea:focus { border-color: var(--accent); outline: 2px solid color-mix(in srgb, var(--accent) 25%, transparent); outline-offset: 0; }
 
-  /* ---- sidebar ---- */
-  aside {
-    border-left: 1px solid var(--border);
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-    min-height: 0;
-    background: var(--bg);
-  }
-  aside header { background: var(--panel); padding: 14px 16px; }
-  .roster { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
-  .agent {
-    border: 1px solid var(--border);
-    border-radius: 11px;
-    padding: 11px 12px;
-    background: var(--panel);
-    transition: border-color .16s ease, transform .16s ease;
-  }
-  .agent:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); transform: translateY(-1px); }
-  .agent .name {
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 12.5px;
-    font-weight: 600;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-  .dot { width: 7px; height: 7px; border-radius: 50%; flex: none; }
-  .dot.live { background: var(--ok); }
-  .dot.unreachable { background: var(--danger); }
-  .agent .desc { font-size: 12px; color: var(--muted); margin-top: 4px; line-height: 1.45; }
-  .agent .skills { font-size: 11px; color: var(--muted); margin-top: 5px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
-  .agent .err { font-size: 11px; color: var(--danger); margin-top: 5px; }
-  .roster .none { color: var(--muted); font-size: 12.5px; line-height: 1.6; padding: 4px; }
-  .roster .none code {
-    display: block;
-    margin-top: 8px;
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    padding: 7px;
-    font-size: 11px;
-    white-space: pre-wrap;
-    word-break: break-all;
-  }
-  .onboard {
-    border-top: 1px solid var(--border);
-    padding: 10px 12px;
-    background: var(--panel);
-    display: flex;
-    flex-direction: column;
-    gap: 7px;
-  }
-  .onboard label { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; }
-  .onboard .row { display: flex; gap: 6px; }
-  .onboard input {
-    flex: 1;
-    min-width: 0;
-    font: inherit;
-    font-size: 12.5px;
-    padding: 6px 8px;
-    border-radius: 7px;
-    border: 1px solid var(--border);
-    background: var(--bg);
-    color: var(--text);
-  }
-  .onboard .note { font-size: 11px; color: var(--muted); line-height: 1.45; }
-  .onboard .note.bad { color: var(--danger); }
-  .onboard .note.good { color: var(--ok); }
   ::-webkit-scrollbar { width: 10px; }
   ::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--muted) 32%, transparent); border: 3px solid transparent; border-radius: 99px; background-clip: padding-box; }
   ::-webkit-scrollbar-thumb:hover { background-color: color-mix(in srgb, var(--muted) 52%, transparent); }
   @media (max-width: 520px) {
+    .app { grid-template-columns: 60px minmax(0, 1fr); }
+    .side-nav { align-items: center; padding: 12px 5px; }
+    .nav-brand { padding: 2px 0 14px; }
+    .nav-brand > span:last-child, .nav-label { display: none; }
+    .nav-button { justify-content: center; width: 46px; height: 44px; padding: 8px; }
+    .roster { grid-template-columns: minmax(0, 1fr); padding: 12px; }
+    .agents-page > header { padding: 11px 12px; }
+    .onboard { padding: 10px 12px; }
+    #agent-detail { padding: 14px; }
+    .detail-grid { grid-template-columns: 100px minmax(0, 1fr); }
     header { min-height: 64px; padding: 11px 12px; gap: 8px; }
     .brand-mark { width: 34px; height: 34px; }
     header h1 { font-size: 14px; }
@@ -365,18 +390,30 @@
 </head>
 <body>
 <div class="app">
+  <nav class="side-nav" aria-label="Main navigation">
+    <div class="nav-brand">
+      <div class="brand-mark" aria-hidden="true">ORB</div>
+      <span>O.R.B.I.T</span>
+    </div>
+    <button class="nav-button" id="chat-nav" type="button" aria-current="page">
+      <span class="nav-icon" aria-hidden="true">&#9673;</span><span class="nav-label">Chat</span>
+    </button>
+    <button class="nav-button" id="agents-nav" type="button">
+      <span class="nav-icon" aria-hidden="true">&#9638;</span><span class="nav-label">Agents</span>
+    </button>
+  </nav>
+
   <main>
     <header>
       <div class="brand">
-        <div class="brand-mark" aria-hidden="true">ORB</div>
+        <!-- <div class="brand-mark" aria-hidden="true">ORB</div> -->
         <div>
-          <h1>O.R.B.I.T Agent</h1>
+          <h1>Try Live Orchestration</h1>
           <div class="sub" id="status">Plans a goal, then delegates over A2A</div>
         </div>
       </div>
       <div class="spacer"></div>
       <div class="header-actions">
-        <button id="agents-toggle" type="button" aria-controls="agents-panel" aria-expanded="false" aria-label="Show connected agents">Agents</button>
         <button id="theme-toggle" type="button" aria-label="Switch to dark mode" aria-pressed="false">
           <svg class="theme-icon bulb-on" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
             <path d="M9 18h6m-5 4h4m-6-7.5a7 7 0 1 1 8 0c-.9.7-1.4 1.5-1.5 2.5h-5c-.1-1-.6-1.8-1.5-2.5Z" fill="currentColor" fill-opacity=".2"/>
@@ -410,15 +447,14 @@
     </form>
   </main>
 
-  <aside id="agents-panel" aria-label="Connected agents">
+  <section class="agents-page" id="agents-page" aria-labelledby="agents-title">
     <header>
       <div>
-        <h1>Connected agents</h1>
+        <h1 id="agents-title">Agent Registry</h1>
         <div class="sub" id="roster-status">Loading...</div>
       </div>
       <div class="spacer"></div>
       <button id="refresh" type="button" title="Re-fetch every agent card now">Refresh</button>
-      <button class="agents-close" id="agents-close" type="button" aria-label="Close connected agents">&times;</button>
     </header>
 
     <div class="roster" id="roster"></div>
@@ -434,8 +470,17 @@
         <code>agentkit</code> register themselves and appear here on their own.
       </div>
     </div>
-  </aside>
+  </section>
 </div>
+
+<dialog id="agent-dialog" aria-labelledby="agent-dialog-title">
+  <header>
+    <h1 id="agent-dialog-title">Agent details</h1>
+    <div class="spacer"></div>
+    <button id="agent-dialog-close" type="button" aria-label="Close agent details">&times;</button>
+  </header>
+  <div id="agent-detail"></div>
+</dialog>
 
 <script>
 const SAMPLES = [
@@ -457,8 +502,10 @@ const onboardNote = document.getElementById("onboard-note");
 const agentUrlInput = document.getElementById("agent-url");
 const themeToggle = document.getElementById("theme-toggle");
 const app = document.querySelector(".app");
-const agentsToggle = document.getElementById("agents-toggle");
-const agentsClose = document.getElementById("agents-close");
+const chatNav = document.getElementById("chat-nav");
+const agentsNav = document.getElementById("agents-nav");
+const agentDialog = document.getElementById("agent-dialog");
+const agentDetail = document.getElementById("agent-detail");
 
 let sessionId = null;
 let busy = false;
@@ -482,29 +529,17 @@ themeToggle.addEventListener("click", () => {
 });
 updateThemeToggle();
 
-function setAgentsOpen(open) {
-  app.classList.toggle("agents-open", open);
-  agentsToggle.setAttribute("aria-expanded", String(open));
-  agentsToggle.setAttribute("aria-label", open ? "Hide connected agents" : "Show connected agents");
+function showPage(page) {
+  const showAgents = page === "agents";
+  app.classList.toggle("show-agents", showAgents);
+  chatNav.setAttribute("aria-current", showAgents ? "false" : "page");
+  agentsNav.setAttribute("aria-current", showAgents ? "page" : "false");
+  if (showAgents) loadRoster();
 }
 
-agentsToggle.addEventListener("click", () => {
-  const open = !app.classList.contains("agents-open");
-  setAgentsOpen(open);
-  (open ? agentsClose : agentsToggle).focus();
-});
-
-agentsClose.addEventListener("click", () => {
-  setAgentsOpen(false);
-  agentsToggle.focus();
-});
-
-document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && app.classList.contains("agents-open")) {
-    setAgentsOpen(false);
-    agentsToggle.focus();
-  }
-});
+chatNav.addEventListener("click", () => showPage("chat"));
+agentsNav.addEventListener("click", () => showPage("agents"));
+document.getElementById("agent-dialog-close").addEventListener("click", () => agentDialog.close());
 
 // --- helpers ------------------------------------------------------------
 
@@ -513,6 +548,52 @@ function el(tag, className, text) {
   if (className) node.className = className;
   if (text !== undefined) node.textContent = text;
   return node;
+}
+
+const CUSTOM_FIELD_LABELS = {
+  customTag: "Custom Tags",
+  customTags: "Custom Tags",
+  owners: "Owners",
+};
+
+function getCustomFieldLabel(key) {
+  return Object.prototype.hasOwnProperty.call(CUSTOM_FIELD_LABELS, key)
+    ? CUSTOM_FIELD_LABELS[key]
+    : key;
+}
+
+function parseSkillDescription(description) {
+  const text = (description || "").replace(/\r\n/g, "\n").trim();
+  if (!text) return { description: "", args: "", returns: "" };
+
+  const headingRegex = /(?:^|\n)\s*(Args|Arguments|Parameters|Returns?|Examples?):\s*(?=\n|$)/gi;
+  const headings = Array.from(text.matchAll(headingRegex));
+  if (!headings.length) return { description: text, args: "", returns: "" };
+
+  const sections = {};
+  const firstHeading = headings[0];
+  const summary = text.slice(0, firstHeading.index).trim();
+
+  for (let i = 0; i < headings.length; i++) {
+    const heading = headings[i];
+    const name = heading[1].toLowerCase();
+    const start = heading.index + heading[0].length;
+    const end = i + 1 < headings.length ? headings[i + 1].index : text.length;
+    let value = text.slice(start, end).trim();
+    value = value.replace(/^\n/, "").trim();
+
+    if (name === "args" || name === "arguments" || name === "parameters") {
+      sections.args = sections.args ? sections.args + "\n" + value : value;
+    } else if (name === "returns" || name === "return") {
+      sections.returns = sections.returns ? sections.returns + "\n" + value : value;
+    }
+  }
+
+  return {
+    description: summary,
+    args: sections.args || "",
+    returns: sections.returns || "",
+  };
 }
 
 function scrollToEnd() {
@@ -812,11 +893,14 @@ function renderRoster(payload) {
   }
 
   for (const agent of agents) {
-    const card = el("div", "agent");
+    const card = el("button", "agent");
+    card.type = "button";
+    card.setAttribute("aria-label", "View details for " + (agent.card_name || agent.tool_name));
+    card.addEventListener("click", () => showAgentDetails(agent));
 
     const name = el("div", "name");
     name.appendChild(el("span", "dot " + agent.status));
-    name.appendChild(document.createTextNode(agent.tool_name));
+    name.appendChild(document.createTextNode(agent.card_name || agent.tool_name));
     card.appendChild(name);
 
     if (agent.description) card.appendChild(el("div", "desc", agent.description));
@@ -828,9 +912,224 @@ function renderRoster(payload) {
       card.appendChild(el("div", "err", agent.last_error));
     }
 
-    card.title = agent.base_url;
+    card.title = "View agent card details";
     rosterEl.appendChild(card);
   }
+}
+
+function showAgentDetails(agent) {
+  document.getElementById("agent-dialog-title").textContent = agent.card_name || agent.tool_name;
+  agentDetail.replaceChildren();
+
+  if (agent.description) agentDetail.appendChild(el("p", "detail-description", agent.description));
+
+  const metadata = document.createElement("dl");
+  metadata.className = "detail-grid";
+  const rows = [
+    ["Tool name", agent.tool_name],
+    ["Status", agent.status],
+    ["Version", agent.version],
+    ["Protocol", agent.protocol_version],
+    ["Source", agent.source],
+    ["Agent URL", agent.base_url],
+    ["Card URL", agent.card_url],
+    ["Registered", agent.registered_at],
+    ["Last seen", agent.last_seen_at],
+  ];
+  for (const [label, value] of rows) {
+    if (!value) continue;
+    metadata.appendChild(el("dt", null, label));
+    metadata.appendChild(el("dd", null, value));
+  }
+  agentDetail.appendChild(metadata);
+
+  agentDetail.appendChild(renderDriftSection(agent));
+
+  if (agent.last_error) agentDetail.appendChild(el("p", "detail-error", agent.last_error));
+
+  const customFields = { ...(agent.custom_fields || {}) };
+  if (Array.isArray(agent.customTags) && agent.customTags.length && !("customTags" in customFields)) {
+    customFields.customTags = agent.customTags;
+  }
+  const customEntries = Object.entries(customFields);
+  if (customEntries.length) {
+    const section = el("section", "detail-custom-fields");
+    section.appendChild(el("h2", null, "Custom fields"));
+
+    const fields = document.createElement("dl");
+    fields.className = "detail-grid";
+    for (const [key, value] of customEntries) {
+      fields.appendChild(el("dt", null, getCustomFieldLabel(key)));
+      const valueElement = el("dd", "custom-value");
+      const tagValues = Array.isArray(value) ? value : [value];
+      if (
+        key.toLowerCase().includes("tag") &&
+        tagValues.every((tag) => tag === null || ["string", "number", "boolean"].includes(typeof tag))
+      ) {
+        const tags = el("div", "custom-tags");
+        for (const tag of tagValues) {
+          tags.appendChild(el("span", "agent-chip custom-tag", formatCustomFieldValue(tag)));
+        }
+        valueElement.appendChild(tags);
+      } else {
+        valueElement.textContent = formatCustomFieldValue(value);
+      }
+      fields.appendChild(valueElement);
+    }
+    section.appendChild(fields);
+    agentDetail.appendChild(section);
+
+
+    
+  }
+
+  // Show other details
+  const skills = agent.skills || [];
+  if (skills.length) {
+    const section = el("section", "detail-skills");
+    section.appendChild(el("h2", null, "Skills"));
+
+    const tableWrap = el("div", "skill-table-wrap");
+    const table = document.createElement("table");
+    table.className = "skill-table";
+    const thead = document.createElement("thead");
+    const headerRow = document.createElement("tr");
+    for (const heading of ["Name", "Description", "Args", "Returns"]) {
+      headerRow.appendChild(el("th", null, heading));
+    }
+    thead.appendChild(headerRow);
+    table.appendChild(thead);
+
+    const tbody = document.createElement("tbody");
+    for (const skill of skills) {
+      const row = document.createElement("tr");
+      row.appendChild(el("td", "skill-name", skill.name || "Unnamed skill"));
+
+      const parsed = parseSkillDescription(skill.description);
+      const descriptionCell = el("td", null, parsed.description);
+      const details = [...(skill.tags || []), ...(skill.examples || []).map((example) => "Example: " + example)];
+      if (details.length) descriptionCell.appendChild(el("span", "skill-meta", details.join(" · ")));
+      row.appendChild(descriptionCell);
+
+      row.appendChild(el("td", null, parsed.args || "-"));
+      row.appendChild(el("td", null, parsed.returns || "-"));
+      tbody.appendChild(row);
+    }
+    table.appendChild(tbody);
+    tableWrap.appendChild(table);
+    section.appendChild(tableWrap);
+    agentDetail.appendChild(section);
+  }
+
+
+  agentDialog.showModal();
+}
+
+function renderDriftSection(agent) {
+  const section = el("section", "detail-drift");
+  section.appendChild(el("h2", null, "Model drift scale"));
+  section.appendChild(
+    el(
+      "p",
+      "drift-note",
+      "Drift is the percentage of benchmark checks missed against a 100% pass target. Lower is better."
+    )
+  );
+
+  const evaluation = agent.drift_evaluation;
+  if (evaluation) {
+    const summary = el("div", "drift-summary");
+    const scale = el("div", "drift-scale");
+    scale.setAttribute("role", "meter");
+    scale.setAttribute("aria-label", "Behavioral drift");
+    scale.setAttribute("aria-valuemin", "0");
+    scale.setAttribute("aria-valuemax", "100");
+    scale.setAttribute("aria-valuenow", String(evaluation.drift_scale));
+    const fill = document.createElement("span");
+    fill.style.width = Math.max(0, Math.min(100, evaluation.drift_scale)) + "%";
+    scale.appendChild(fill);
+    summary.appendChild(scale);
+    summary.appendChild(
+      el("strong", null, evaluation.drift_scale + "/100 drift")
+    );
+    section.appendChild(summary);
+    section.appendChild(
+      el(
+        "p",
+        "drift-note",
+        evaluation.passed_cases +
+          "/" +
+          evaluation.total_cases +
+          " checks passed (" +
+          evaluation.pass_rate +
+          "%). Last measured " +
+          evaluation.evaluated_at +
+          "."
+      )
+    );
+    if (evaluation.cases && evaluation.cases.length) {
+      const cases = el("ul", "drift-cases");
+      for (const result of evaluation.cases) {
+        const status = result.passed ? "passed" : "failed";
+        const checks = result.failed_checks && result.failed_checks.length
+          ? " — missed: " + result.failed_checks.join(", ")
+          : "";
+        cases.appendChild(
+          el("li", result.passed ? "" : "failed", result.id + ": " + status + checks)
+        );
+      }
+      section.appendChild(cases);
+    }
+  } else {
+    section.appendChild(el("p", "drift-note", "Not measured yet."));
+  }
+
+  const button = el(
+    "button",
+    null,
+    evaluation ? "Run evaluation again" : "Run evaluation"
+  );
+  button.type = "button";
+  button.disabled = agent.status !== "live";
+  button.addEventListener("click", async () => {
+    button.disabled = true;
+    button.classList.add("is-evaluating");
+    button.setAttribute("aria-busy", "true");
+    button.textContent = "Evaluating...";
+    try {
+      const response = await fetch(
+        "/api/registry/agents/" + encodeURIComponent(agent.tool_name) + "/evaluate",
+        { method: "POST" }
+      );
+      const payload = await response.json();
+      if (!response.ok) {
+        throw new Error(payload.detail || "Evaluation failed.");
+      }
+      agent.drift_evaluation = payload.evaluation;
+      section.replaceWith(renderDriftSection(agent));
+    } catch (error) {
+      const note = el(
+        "p",
+        "detail-error",
+        error instanceof Error ? error.message : "Evaluation failed."
+      );
+      section.appendChild(note);
+      button.disabled = agent.status !== "live";
+      button.textContent = "Retry evaluation";
+    } finally {
+      button.classList.remove("is-evaluating");
+      button.removeAttribute("aria-busy");
+    }
+  });
+  section.appendChild(button);
+  return section;
+}
+
+function formatCustomFieldValue(value) {
+  if (value === null) return "null";
+  if (Array.isArray(value)) return value.map(formatCustomFieldValue).join(" · ");
+  if (typeof value === "object") return JSON.stringify(value, null, 2);
+  return String(value);
 }
 
 async function loadRoster() {

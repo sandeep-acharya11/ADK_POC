@@ -13,9 +13,11 @@ where the numbers came from.
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from google.adk.agents import Agent
 
-from agentkit import build_model, serve
+from agentkit import AgentSettings, build_model, serve
 
 # (origin, destination) -> flight facts. Durations are typical block times.
 _ROUTES: dict[tuple[str, str], dict] = {
@@ -171,6 +173,11 @@ root_agent = Agent(
     tools=[lookup_airport, get_flight_route, list_destinations],
 )
 
+settings = AgentSettings(
+    drift_evaluation_file=str(
+        Path(__file__).resolve().with_name("drift-evaluation.json")
+    )
+)
 
 if __name__ == "__main__":
-    serve(root_agent)
+    serve(root_agent, settings)

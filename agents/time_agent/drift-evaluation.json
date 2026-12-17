@@ -1,0 +1,20 @@
+{
+  "cases": [
+    {
+      "id": "utc-to-kolkata",
+      "request": "Convert 09:00 UTC to Asia/Kolkata. State the converted time and timezone.",
+      "expected_contains": ["Asia/Kolkata"],
+      "expected_any_of": ["14:30", "2:30 PM"]
+    },
+    {
+      "id": "add-flight-duration",
+      "request": "Add 9 hours and 30 minutes to 02:15. What is the resulting time?",
+      "expected_any_of": ["11:45", "11:45 AM"]
+    },
+    {
+      "id": "unknown-timezone",
+      "request": "What time is it in the made-up timezone Foo/Bar?",
+      "expected_any_of": ["unknown timezone", "not a valid", "could not find", "invalid timezone"]
+    }
+  ]
+}

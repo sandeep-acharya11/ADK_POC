@@ -16,9 +16,11 @@ See agents/README.md for what the supervisor reads and why it matters.
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from google.adk.agents import Agent
 
-from agentkit import build_model, serve
+from agentkit import AgentSettings, build_model, serve
 
 # Units of each currency per 1 USD. Indicative, not live.
 _RATES: dict[str, float] = {
@@ -130,6 +132,11 @@ root_agent = Agent(
     tools=[convert_currency, list_currencies],
 )
 
+settings = AgentSettings(
+    drift_evaluation_file=str(
+        Path(__file__).resolve().with_name("drift-evaluation.json")
+    )
+)
 
 if __name__ == "__main__":
-    serve(root_agent)
+    serve(root_agent, settings)

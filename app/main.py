@@ -36,6 +36,11 @@ from pydantic import BaseModel, Field
 
 from app.chat_service import ChatService
 from app.config import settings
+from app.drift import (
+    DriftConfigurationError,
+    DriftEvaluationError,
+    evaluate_agent,
+)
 from app.registry import RegistryError
 from app.runtime import registry, start_registry, stop_registry
 
@@ -339,6 +344,32 @@ async def deregister_agent(tool_name: str) -> JSONResponse:
 async def refresh_registry() -> JSONResponse:
     await registry.refresh()
     return JSONResponse(_registry_payload())
+
+
+@app.post(
+    "/api/registry/agents/{tool_name}/evaluate",
+    dependencies=[Depends(require_registry_token)],
+)
+async def evaluate_registered_agent(tool_name: str) -> JSONResponse:
+    agent = registry.get(tool_name)
+    if agent is None:
+        raise HTTPException(status_code=404, detail=f"No agent named {tool_name!r}.")
+    if agent.status != "live":
+        raise HTTPException(
+            status_code=409,
+            detail="The agent must be live before it can be evaluated.",
+        )
+    try:
+        evaluation = await evaluate_agent(agent)
+    except DriftConfigurationError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except DriftEvaluationError as exc:
+        logger.warning("Drift evaluation failed for %r: %s", tool_name, exc)
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+    if not await registry.record_drift_evaluation(tool_name, evaluation):
+        raise HTTPException(status_code=404, detail=f"No agent named {tool_name!r}.")
+    return JSONResponse({"tool_name": tool_name, "evaluation": evaluation})
 
 
 # --------------------------------------------------------------------------

@@ -40,6 +40,30 @@ _NON_IDENTIFIER = re.compile(r"[^a-z0-9_]+")
 STATUS_LIVE = "live"
 STATUS_UNREACHABLE = "unreachable"
 
+_STANDARD_CARD_FIELDS = frozenset(
+    {
+        "additionalInterfaces",
+        "capabilities",
+        "defaultInputModes",
+        "defaultOutputModes",
+        "description",
+        "documentationUrl",
+        "icon",
+        "name",
+        "preferredTransport",
+        "protocolVersion",
+        "protocol_version",
+        "provider",
+        "security",
+        "securitySchemes",
+        "signatures",
+        "skills",
+        "supportedInterfaces",
+        "url",
+        "version",
+    }
+)
+
 
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
@@ -98,6 +122,9 @@ class RegisteredAgent:
     registered_at: str = field(default_factory=_now)
     last_seen_at: str = field(default_factory=_now)
     last_error: str = ""
+    customTags: list[str] = field(default_factory=list)
+    custom_fields: dict[str, Any] = field(default_factory=dict)
+    drift_evaluation: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -278,6 +305,7 @@ class AgentRegistry:
         card_name = str(card.get("name") or "").strip()
         tool_name = tool_name_for(card_name, base)
         card_description = str(card.get("description") or "").strip()
+        raw_custom_tags = card.get("customTags")
 
         entry = RegisteredAgent(
             tool_name=tool_name,
@@ -292,12 +320,23 @@ class AgentRegistry:
             skills=_coerce_skills(card.get("skills"), card_description),
             status=STATUS_LIVE,
             source=source,
+            customTags=(
+                [str(tag) for tag in raw_custom_tags]
+                if isinstance(raw_custom_tags, list)
+                else []
+            ),
+            custom_fields={
+                key: value
+                for key, value in card.items()
+                if key not in _STANDARD_CARD_FIELDS
+            },
         )
 
         async with self._lock:
             previous = self._agents.get(tool_name)
             if previous is not None:
                 entry.registered_at = previous.registered_at
+                entry.drift_evaluation = previous.drift_evaluation
                 if previous.base_url != base:
                     logger.info(
                         "Agent %r moved from %s to %s",
@@ -335,6 +374,17 @@ class AgentRegistry:
             self._persist()
 
         return entry
+
+    async def record_drift_evaluation(
+        self, tool_name: str, evaluation: dict[str, Any]
+    ) -> bool:
+        async with self._lock:
+            entry = self._agents.get(tool_name)
+            if entry is None:
+                return False
+            entry.drift_evaluation = evaluation
+            self._persist()
+        return True
 
     async def deregister(self, tool_name: str) -> bool:
         async with self._lock:
@@ -530,4 +580,6 @@ def _materially_differs(old: RegisteredAgent, new: RegisteredAgent) -> bool:
         or old.version != new.version
         or old.status != new.status
         or [asdict(s) for s in old.skills] != [asdict(s) for s in new.skills]
+        or old.customTags != new.customTags
+        or old.custom_fields != new.custom_fields
     )
