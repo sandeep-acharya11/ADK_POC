@@ -1,8 +1,8 @@
 """Serve an ADK agent as a containerised A2A service.
 
 An agent author writes `agent.py` with a `root_agent`, and `agentkit` does the
-rest: exposes it over A2A, publishes its agent card, adds health probes and
-announces it to the supervisor.
+rest: exposes it over A2A, publishes its agent card and configured drift
+profile, adds health probes and announces it to the supervisor.
 
 What `to_a2a` gives us is the A2A protocol surface itself - the JSON-RPC route
 and `/.well-known/agent-card.json`, with the card built by reflecting over the
@@ -51,13 +51,19 @@ def build_model(settings: AgentSettings | None = None) -> LiteLlm:
 
 
 def build_app(agent: Agent, settings: AgentSettings | None = None) -> Starlette:
-    """Wrap an ADK agent in an A2A Starlette app with health and registration."""
+    """Wrap an ADK agent with A2A, health, profile and registration routes."""
     cfg = settings or default_settings
     protocol, host, port = cfg.card_url_parts()
     custom_card: object | None = None
     if cfg.agent_card:
         with Path(cfg.agent_card).open(encoding="utf-8") as card_file:
             custom_card = json.load(card_file)
+    drift_evaluation: object | None = None
+    if cfg.drift_evaluation_file:
+        with Path(cfg.drift_evaluation_file).open(encoding="utf-8") as profile_file:
+            drift_evaluation = json.load(profile_file)
+        if not isinstance(drift_evaluation, dict):
+            raise ValueError("The drift evaluation profile must contain a JSON object.")
 
     @asynccontextmanager
     async def lifespan(_: Starlette) -> AsyncIterator[None]:
@@ -104,6 +110,9 @@ def build_app(agent: Agent, settings: AgentSettings | None = None) -> Starlette:
     async def custom_agent_card(_: Request) -> JSONResponse:
         return JSONResponse(custom_card)
 
+    async def drift_evaluation_profile(_: Request) -> JSONResponse:
+        return JSONResponse(drift_evaluation)
+
     app = to_a2a(
         agent,
         host=host,
@@ -123,6 +132,15 @@ def build_app(agent: Agent, settings: AgentSettings | None = None) -> Starlette:
             Route(
                 "/.well-known/agent-card.json",
                 custom_agent_card,
+                methods=["GET"],
+            ),
+        )
+    if drift_evaluation is not None:
+        app.routes.insert(
+            2,
+            Route(
+                "/.well-known/drift-evaluation.json",
+                drift_evaluation_profile,
                 methods=["GET"],
             ),
         )

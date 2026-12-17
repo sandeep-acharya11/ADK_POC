@@ -71,8 +71,9 @@ $shortName = $slug -replace '_agent$', ''
 Write-Host ''
 Write-Host "Created agents\$slug" -ForegroundColor Green
 Write-Host ''
-Write-Host '  1. Edit the agent' -ForegroundColor White
+Write-Host '  1. Edit the agent and its drift evaluation cases' -ForegroundColor White
 Write-Host "       agents\$slug\agent.py"
+Write-Host "       agents\$slug\drift-evaluation.json"
 Write-Host '     Its `description` is what the supervisor routes on, and each'
 Write-Host '     tool docstring is the schema its own model sees. Both are read'
 Write-Host '     by a language model, so write them as instructions.'

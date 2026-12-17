@@ -60,14 +60,16 @@ def main() -> int:
             )
             return 2
 
-        if agent_settings.agent_card:
-            card_path = Path(agent_settings.agent_card)
-            module_path = getattr(module, "__file__", None)
-            if not card_path.is_absolute() and module_path:
-                agent_settings = replace(
-                    agent_settings,
-                    agent_card=str(Path(module_path).resolve().parent / card_path),
-                )
+        module_path = getattr(module, "__file__", None)
+        if module_path:
+            module_dir = Path(module_path).resolve().parent
+            relative_paths: dict[str, str] = {}
+            for setting_name in ("agent_card", "drift_evaluation_file"):
+                configured_path = getattr(agent_settings, setting_name)
+                if configured_path and not Path(configured_path).is_absolute():
+                    relative_paths[setting_name] = str(module_dir / configured_path)
+            if relative_paths:
+                agent_settings = replace(agent_settings, **relative_paths)
 
     serve(agent, agent_settings)
     return 0

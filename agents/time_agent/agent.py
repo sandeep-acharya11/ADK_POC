@@ -231,7 +231,10 @@ root_agent = Agent(
 )
 
 settings = AgentSettings(
-    agent_card=str(Path(__file__).resolve().with_name("agent-card.json"))
+    agent_card=str(Path(__file__).resolve().with_name("agent-card.json")),
+    drift_evaluation_file=str(
+        Path(__file__).resolve().with_name("drift-evaluation.json")
+    ),
 )
 
 if __name__ == "__main__":

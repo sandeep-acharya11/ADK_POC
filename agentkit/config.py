@@ -75,6 +75,9 @@ class AgentSettings:
         default_factory=lambda: _env_bool("REGISTER_REQUIRED", False)
     )
     agent_card: str | None = None
+    drift_evaluation_file: str | None = field(
+        default_factory=lambda: _env("DRIFT_EVALUATION_FILE") or None
+    )
 
     def resolved_public_url(self) -> str:
         """The externally reachable base URL, falling back to the bind address."""

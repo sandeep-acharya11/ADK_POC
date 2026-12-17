@@ -1,0 +1,9 @@
+{
+  "cases": [
+    {
+      "id": "example-tool",
+      "request": "Handle a demo subject with sample detail.",
+      "expected_contains": ["handled"]
+    }
+  ]
+}

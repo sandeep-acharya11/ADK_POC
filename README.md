@@ -140,7 +140,7 @@ anticipated.
 | [agents/time_agent/](agents/time_agent/) | Example: dates, times, timezone conversion |
 | [agents/travel_agent/](agents/travel_agent/) | Example: flight routes and airports |
 | [agents/currency_agent/](agents/currency_agent/) | Example: currency conversion, written from the template |
-| [agentkit/](agentkit/) | `serve()`, self-registration, health probes — the code an agent author does not write |
+| [agentkit/](agentkit/) | `serve()`, self-registration, health probes and drift-profile route |
 
 ### Everything else
 
@@ -279,16 +279,17 @@ Full guide: **[agents/README.md](agents/README.md)**. The short version:
 
 ```powershell
 .\scripts\new_agent.ps1 -Name invoice            # scaffolds agents\invoice_agent
-# edit agents\invoice_agent\agent.py
+# edit agents\invoice_agent\agent.py and drift-evaluation.json
 .\scripts\build_agent.ps1  -Name invoice_agent -DockerHubUsername <you>
 .\scripts\deploy_agent.ps1 -Name invoice_agent -DockerHubUsername <you>
 ```
 
-You write one Python file:
+You write `agent.py` and maintain a `drift-evaluation.json` profile:
 
 ```python
 from google.adk.agents import Agent
-from agentkit import build_model, serve
+from pathlib import Path
+from agentkit import AgentSettings, build_model, serve
 
 def lookup_invoice(invoice_number: str) -> dict:
     """Look up an invoice by its number.
@@ -309,12 +310,18 @@ root_agent = Agent(
     tools=[lookup_invoice],
 )
 
+settings = AgentSettings(
+    drift_evaluation_file=str(
+        Path(__file__).resolve().with_name("drift-evaluation.json")
+    )
+)
+
 if __name__ == "__main__":
-    serve(root_agent)
+    serve(root_agent, settings)
 ```
 
 `serve()` exposes it over A2A, publishes its card, adds health probes and
-registers it with `SUPERVISOR_URL`.
+the drift profile, and registers it with `SUPERVISOR_URL`.
 
 Three design decisions make this cheap:
 
@@ -338,7 +345,9 @@ Any A2A service works. Register it by URL:
 ```
 
 The supervisor fetches `/.well-known/agent-card.json` and treats it like any
-other agent. `agentkit` is a convenience, not the interface.
+other agent. To be evaluated, the service must also expose
+`/.well-known/drift-evaluation.json`. `agentkit` is a convenience, not the
+interface.
 
 ---
 
@@ -394,12 +403,31 @@ curl -X POST http://localhost:8080/api/registry/agents \
 # Re-fetch every card now
 curl -X POST http://localhost:8080/api/registry/refresh -H "X-Registry-Token: $REGISTRY_TOKEN"
 
+# Run the agent's deterministic behavior checks
+curl -X POST http://localhost:8080/api/registry/agents/time_agent/evaluate \
+  -H "X-Registry-Token: $REGISTRY_TOKEN"
+
 # Remove one
 curl -X DELETE http://localhost:8080/api/registry/agents/time_agent -H "X-Registry-Token: $REGISTRY_TOKEN"
 ```
 
 `X-Registry-Token` is only required when `REGISTRY_TOKEN` is set. Reads are
 always open.
+
+The agent popup shows the latest **Model drift scale**. The scale is the
+percentage of benchmark cases that failed against a 100% pass target (0 is
+best); it is benchmark conformance, not a statistical claim about model
+internals. Use **Run evaluation** in the popup or the endpoint above to send
+the configured prompts to that agent. Runs make real A2A calls and may incur
+the agent's normal inference costs. Results are saved with registry state when
+`REGISTRY_STATE_FILE` is configured. An agent without a valid benchmark profile
+is shown as not measured.
+
+Each sample agent keeps its own `drift-evaluation.json` beside `agent.py` and
+serves it at `/.well-known/drift-evaluation.json`. New agents use the same
+pattern, and externally hosted agents must implement that endpoint themselves;
+see the mandatory contract in [`agents/README.md`](agents/README.md).
+Evaluation writes are protected by `REGISTRY_TOKEN`, like other registry writes.
 
 ### Other endpoints
 
@@ -420,8 +448,9 @@ Interactive OpenAPI docs: <http://localhost:8080/docs>.
 | `400` | Registration refused — the card would not load, or is not an agent card |
 | `401` | Bad or missing `X-Registry-Token` |
 | `404` | No such agent in the registry |
+| `409` | Agent is not live or its drift profile is missing/invalid |
 | `422` | Validation failed — empty message, or over 8000 characters |
-| `502` | The supervisor turn failed (bad API key, rate limit, upstream outage) |
+| `502` | The supervisor turn failed or an agent/profile endpoint is unavailable |
 | `503` | Still starting up |
 
 `/readyz` is deliberately **not** gated on having agents registered. A
@@ -801,6 +830,7 @@ locally and in Azure.
 | `REGISTRY_TOKEN` | `""` | Must match the supervisor's |
 | `REGISTER_INTERVAL_SECONDS` | `30` | Heartbeat interval |
 | `REGISTER_REQUIRED` | `false` | `true` refuses to start if registration fails |
+| `DRIFT_EVALUATION_FILE` | unset | Optional profile JSON path; expose the required sidecar when set |
 
 ### Infrastructure
 

@@ -2,9 +2,10 @@
 
 Written for: a developer who wants their capability callable by the supervisor.
 
-You need to write one Python file. You do not need to touch the supervisor,
-its Terraform, or any other agent. Your agent is its own container, deployed on
-your own schedule, and the supervisor finds it at runtime.
+You write `agent.py` and maintain a small `drift-evaluation.json` profile. You
+do not need to touch the supervisor, its Terraform, or any other agent. Your
+agent is its own container, deployed on your own schedule, and the supervisor
+finds it at runtime.
 
 ---
 
@@ -12,7 +13,7 @@ your own schedule, and the supervisor finds it at runtime.
 
 ```powershell
 .\scripts\new_agent.ps1 -Name invoice            # scaffold agents\invoice_agent
-# edit agents\invoice_agent\agent.py
+# edit agents\invoice_agent\agent.py and drift-evaluation.json
 .\scripts\build_agent.ps1  -Name invoice_agent -DockerHubUsername <you>
 .\scripts\deploy_agent.ps1 -Name invoice_agent -DockerHubUsername <you>
 ```
@@ -27,8 +28,9 @@ when it prints a tool name, orchestration already works.
 Nothing registers you. You register yourself.
 
 1. Your container starts and serves the A2A protocol, including an **agent
-   card** at `/.well-known/agent-card.json`. The card is built by reflecting
-   over your agent: its `name`, its `description`, and one skill per tool.
+   card** at `/.well-known/agent-card.json` and a drift profile at
+   `/.well-known/drift-evaluation.json`. The card is built by reflecting over
+   your agent: its `name`, its `description`, and one skill per tool.
 2. `agentkit` POSTs your `AGENT_PUBLIC_URL` to the supervisor's registry, then
    repeats every 30 seconds as a heartbeat.
 3. The supervisor fetches your card and adds you to its roster.
@@ -43,11 +45,55 @@ Because the contract is just an agent card, an agent written in any language or
 framework works. If it serves a valid A2A card, register its URL and the
 supervisor will use it.
 
+### Mandatory: publish behavioral drift cases
+
+Every agent needs deterministic behavioral cases. The bundled sample agents
+and scaffold template each have a `drift-evaluation.json`, and `agentkit`
+serves the configured profile at the well-known URL. Agents not using
+`agentkit`—including agents hosted elsewhere—must serve a JSON profile at
+`<agent-base-url>/.well-known/drift-evaluation.json`. Keep it alongside the
+agent-card endpoint. This sidecar avoids non-standard fields in the A2A card.
+The supervisor sends each case as a normal A2A message and checks the response.
+Without a profile the agent can still be registered and used, but its popup
+will say **Not measured** and evaluation cannot run.
+
+```json
+{
+  "cases": [
+    {
+      "id": "basic-conversion",
+      "request": "Convert 100 USD to EUR using your rates.",
+      "expected_contains": ["EUR"],
+      "expected_any_of": ["92", "€92"]
+    }
+  ]
+}
+```
+
+Each profile must contain 1–25 cases. Every case needs a unique, non-empty
+`id`, a stable `request` no longer than 4,000 characters, and at least one of:
+
+* `expected_contains`: strings that must all occur in the response
+  (case-insensitive).
+* `expected_any_of`: at least one string must occur in the response
+  (case-insensitive).
+
+Keep test prompts safe, deterministic, and representative of the advertised
+capability. Avoid live dates, random values, account-specific data, or prompts
+whose expected text changes with time. A perfect run is the 100% pass target;
+the displayed drift scale is the percentage of cases missed. Update the cases
+when the agent's intended behavior changes. The supervisor runs cases only
+when an operator requests an evaluation, since every case is a real A2A
+inference call. Cases must not trigger purchases, external messages, data
+changes, or other side effects. The profile URL and A2A interface must both be
+reachable from the supervisor; the evaluator does not currently attach
+agent-specific authentication credentials.
+
 ---
 
 ## Writing the agent
 
-The whole file is `agents/<name>_agent/agent.py`:
+The agent code is `agents/<name>_agent/agent.py`:
 
 ```python
 from google.adk.agents import Agent

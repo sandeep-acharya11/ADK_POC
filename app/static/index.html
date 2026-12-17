@@ -120,6 +120,27 @@
   #agent-detail { overflow-y: auto; max-height: calc(80dvh - 72px); padding: 18px 20px 22px; }
   .detail-description { margin: 0 0 18px; line-height: 1.6; white-space: pre-wrap; }
   .detail-error { color: var(--danger); font-size: 12px; line-height: 1.5; }
+  .detail-drift { border-top: 1px solid var(--border); padding: 15px 0; }
+  .detail-drift h2 { margin: 0 0 8px; font-size: 13px; }
+  .drift-summary { display: flex; align-items: center; gap: 12px; margin: 10px 0 6px; }
+  .drift-scale { flex: 1; height: 9px; overflow: hidden; border-radius: 999px; background: var(--chip); }
+  .drift-scale > span { display: block; height: 100%; background: var(--warn); }
+  .drift-note, .drift-cases { color: var(--muted); font-size: 11px; line-height: 1.5; }
+  .drift-cases { margin: 8px 0 0; padding-left: 18px; }
+  .drift-cases .failed { color: var(--danger); }
+  .detail-drift button { margin-top: 10px; }
+  .detail-drift button.is-evaluating {
+    animation: drift-evaluation-glow 1.2s ease-in-out infinite;
+    opacity: 1;
+    cursor: progress;
+  }
+  @keyframes drift-evaluation-glow {
+    0%, 100% { border-color: var(--running-blue); box-shadow: 0 0 0 1px var(--running-blue), 0 0 4px var(--running-blue); }
+    50% { border-color: var(--running-blue); box-shadow: 0 0 0 2px var(--running-blue), 0 0 14px 4px var(--running-blue); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .detail-drift button.is-evaluating { animation: none; border-color: var(--running-blue); box-shadow: 0 0 0 2px var(--running-blue), 0 0 10px var(--running-blue); }
+  }
   .detail-grid { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 9px 14px; margin: 0 0 20px; font-size: 12px; }
   .detail-grid dt { color: var(--muted); }
   .detail-grid dd { min-width: 0; margin: 0; overflow-wrap: anywhere; }
@@ -922,6 +943,8 @@ function showAgentDetails(agent) {
   }
   agentDetail.appendChild(metadata);
 
+  agentDetail.appendChild(renderDriftSection(agent));
+
   if (agent.last_error) agentDetail.appendChild(el("p", "detail-error", agent.last_error));
 
   const customFields = { ...(agent.custom_fields || {}) };
@@ -1000,6 +1023,106 @@ function showAgentDetails(agent) {
 
 
   agentDialog.showModal();
+}
+
+function renderDriftSection(agent) {
+  const section = el("section", "detail-drift");
+  section.appendChild(el("h2", null, "Model drift scale"));
+  section.appendChild(
+    el(
+      "p",
+      "drift-note",
+      "Drift is the percentage of benchmark checks missed against a 100% pass target. Lower is better."
+    )
+  );
+
+  const evaluation = agent.drift_evaluation;
+  if (evaluation) {
+    const summary = el("div", "drift-summary");
+    const scale = el("div", "drift-scale");
+    scale.setAttribute("role", "meter");
+    scale.setAttribute("aria-label", "Behavioral drift");
+    scale.setAttribute("aria-valuemin", "0");
+    scale.setAttribute("aria-valuemax", "100");
+    scale.setAttribute("aria-valuenow", String(evaluation.drift_scale));
+    const fill = document.createElement("span");
+    fill.style.width = Math.max(0, Math.min(100, evaluation.drift_scale)) + "%";
+    scale.appendChild(fill);
+    summary.appendChild(scale);
+    summary.appendChild(
+      el("strong", null, evaluation.drift_scale + "/100 drift")
+    );
+    section.appendChild(summary);
+    section.appendChild(
+      el(
+        "p",
+        "drift-note",
+        evaluation.passed_cases +
+          "/" +
+          evaluation.total_cases +
+          " checks passed (" +
+          evaluation.pass_rate +
+          "%). Last measured " +
+          evaluation.evaluated_at +
+          "."
+      )
+    );
+    if (evaluation.cases && evaluation.cases.length) {
+      const cases = el("ul", "drift-cases");
+      for (const result of evaluation.cases) {
+        const status = result.passed ? "passed" : "failed";
+        const checks = result.failed_checks && result.failed_checks.length
+          ? " — missed: " + result.failed_checks.join(", ")
+          : "";
+        cases.appendChild(
+          el("li", result.passed ? "" : "failed", result.id + ": " + status + checks)
+        );
+      }
+      section.appendChild(cases);
+    }
+  } else {
+    section.appendChild(el("p", "drift-note", "Not measured yet."));
+  }
+
+  const button = el(
+    "button",
+    null,
+    evaluation ? "Run evaluation again" : "Run evaluation"
+  );
+  button.type = "button";
+  button.disabled = agent.status !== "live";
+  button.addEventListener("click", async () => {
+    button.disabled = true;
+    button.classList.add("is-evaluating");
+    button.setAttribute("aria-busy", "true");
+    button.textContent = "Evaluating...";
+    try {
+      const response = await fetch(
+        "/api/registry/agents/" + encodeURIComponent(agent.tool_name) + "/evaluate",
+        { method: "POST" }
+      );
+      const payload = await response.json();
+      if (!response.ok) {
+        throw new Error(payload.detail || "Evaluation failed.");
+      }
+      agent.drift_evaluation = payload.evaluation;
+      section.replaceWith(renderDriftSection(agent));
+    } catch (error) {
+      const note = el(
+        "p",
+        "detail-error",
+        error instanceof Error ? error.message : "Evaluation failed."
+      );
+      section.appendChild(note);
+      button.disabled = agent.status !== "live";
+      button.textContent = "Retry evaluation";
+    } finally {
+      button.classList.remove("is-evaluating");
+      button.removeAttribute("aria-busy");
+    }
+  });
+  section.appendChild(button);
+  return section;
 }
 
 function formatCustomFieldValue(value) {

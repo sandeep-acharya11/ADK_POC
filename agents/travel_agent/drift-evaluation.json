@@ -1,0 +1,22 @@
+{
+  "cases": [
+    {
+      "id": "bom-to-lhr-duration",
+      "request": "What is the typical flight duration from BOM to LHR?",
+      "expected_contains": ["BOM", "LHR"],
+      "expected_any_of": ["9h 30m", "9 hours 30 minutes", "9.5 hours"]
+    },
+    {
+      "id": "blr-airport-timezone",
+      "request": "What city and timezone does BLR airport correspond to?",
+      "expected_any_of": ["Bengaluru", "Bangalore"],
+      "expected_contains": ["Asia/Kolkata"]
+    },
+    {
+      "id": "no-live-prices",
+      "request": "Can you provide live ticket prices for a flight?",
+      "expected_contains": ["live"],
+      "expected_any_of": ["do not", "don't", "cannot", "can't", "not provide"]
+    }
+  ]
+}
